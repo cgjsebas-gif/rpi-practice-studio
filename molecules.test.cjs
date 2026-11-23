@@ -70,3 +70,27 @@ assert.equal(c.bank.length, 276);
 console.log(
   "PASS 16 original challenges, all target structures valid and topic-linked",
 );
+// Visual halogen preferences leave chemical identity, explicit H and charges intact.
+for (const element of ["F", "Cl", "Br", "I"]) {
+  const mol = c.OCL.Molecule.fromSmiles(element),
+    id = mol.getIDCode();
+  const drawing = mol.toSVG(300, 200, undefined, { studioHalogenLabels: true });
+  assert.ok(!/>H<\/text>/.test(drawing));
+  assert.ok(drawing.includes(">" + element + "</text>"));
+  assert.equal(mol.getIDCode(), id);
+}
+assert.ok(
+  />H<\/text>/.test(
+    c.OCL.Molecule.fromSmiles("O").toSVG(300, 200, undefined, {
+      studioHalogenLabels: true,
+    }),
+  ),
+);
+assert.equal(c.OCL.Molecule.fromSmiles("[Cl-]").getAtomCharge(0), -1);
+assert.ok(M.svg("CCCl").includes("currentColor"));
+assert.ok(!M.svg("CCCl").includes("rgb(0,0,0)"));
+for (const method of ["studioTool", "studioZoom", "studioFit", "studioRefresh"])
+  assert.equal(typeof c.OCL.CanvasEditor.prototype[method], "function");
+console.log(
+  "PASS halogen labels, unchanged chemistry, themed SVG and editor adapter",
+);

@@ -1,0 +1,23 @@
+<!doctype html><html data-theme="dark"><meta charset="utf-8"><link rel="stylesheet" href="style.css?v=editor12c"><script src="openchemlib.js?v=editor12c"></script><script src="molecule-resources.js?v=editor12c"></script><script src="molecules.js?v=editor12c"></script><title>Editor regression checks</title><body><button id="run">Run drawing checks</button><pre id="result"></pre><div id="host" style="height:400px;width:600px"></div><script>
+run.onclick=async()=>{
+const out=[]; const check=(ok,s)=>{out.push((ok?'PASS ':'FAIL ')+s);result.textContent=out.join('\n');if(!ok)throw Error(s)};
+const tick=()=>new Promise(r=>setTimeout(r,100));
+const ed=new OCL.CanvasEditor(host,{studioUI:!location.search.includes("baseline")});await tick();
+const canvas=host.firstChild.shadowRoot.querySelector('div canvas');
+function gesture(x,y,dx=0,dy=0){const rect=canvas.getBoundingClientRect();function event(type,x,y){canvas.dispatchEvent(new PointerEvent(type,{bubbles:true,composed:true,clientX:rect.x+x,clientY:rect.y+y,pointerId:1,pointerType:'mouse',button:0,buttons:type==='pointerup'?0:1}));}event('pointerdown',x,y);if(dx||dy)event('pointermove',x+dx,y+dy);event('pointerup',x+dx,y+dy);}
+const coords=()=>{let m=ed.getMolecule();return Array.from({length:m.getAllAtoms()},(_,i)=>[m.getAtomX(i),m.getAtomY(i)])};
+ed.studioTool(5);gesture(200,180,48,0);await tick();const before=coords();check(before.length===2,'Draw a bond with pointer gestures');
+gesture(400,220,48,0);await tick();const after=coords();check(after.length===4,'Add another disconnected bond');check(before.every((a,i)=>a.every((v,j)=>Math.abs(v-after[i][j])<.001)),'Existing atoms retain exact coordinates after drawing');
+ed.studioTool(31);gesture(100,100);await tick();check(ed.getMolecule().getAllAtoms()===5,'Place chlorine');const more=coords();check(before.every((a,i)=>a.every((v,j)=>Math.abs(v-more[i][j])<.001)),'Adding chlorine does not resize existing bonds');
+const svg=OCL.Molecule.fromSmiles('Cl').toSVG(300,200,undefined,{studioHalogenLabels:true});check(!/>H<\/text>/.test(svg)&&/>Cl<\/text>/.test(svg),'Chlorine label has no implicit H');
+check(/>H<\/text>/.test(OCL.Molecule.fromSmiles('O').toSVG(300,200,undefined,{studioHalogenLabels:true})),'Nonhalogen hydrogen labels preserved');
+const retained=ed.getMolecule().getAllAtoms(); ed.studioZoom(3); await tick(); ed.studioTool(11); gesture(290,300); await tick(); ed.studioTool(17); await tick(); check(ed.getMolecule().getAllAtoms()===retained,'Undo restores graph at fixed view');
+const orig=coords();ed.getMolecule().getCompactCopy().toIsomericSmiles();check(JSON.stringify(orig)===JSON.stringify(coords()),'Serialization never mutates live coordinates');
+ed.studioZoom(1.2);await tick();check(Math.abs((coords()[1][0]-coords()[0][0])/(orig[1][0]-orig[0][0])-1.2)<.001,'Explicit zoom changes scale');
+ed.studioFit();await tick();check(ed.getMolecule().getAllAtoms()===5,'Fit retains all atoms');
+const pixels=canvas.getContext('2d').getImageData(0,0,1,1).data;check(pixels[0]===24&&pixels[1]===39&&pixels[2]===33,'Dark canvas uses site surface');
+document.documentElement.dataset.theme='light';ed.studioRefresh();await tick();const light=canvas.getContext('2d').getImageData(0,0,1,1).data;check(light[0]===255&&light[1]===255,'Light canvas refresh');
+check(MoleculeStudio.svg('CCCl').includes('currentColor'),'Structure previews inherit text theme');
+ed.destroy();check(!host.children.length,'Editor cleans up after close');out.push('DONE');result.textContent=out.join('\n');
+};
+</script></body></html>

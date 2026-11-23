@@ -106,7 +106,16 @@ window.MoleculeStudio = (() => {
   }
   function svg(smiles, label = "Molecular structure") {
     try {
-      return `<div class="molecule-view" role="img" aria-label="${esc(label)}">${parse(smiles).toSVG(500, 220, undefined, {})}</div>`;
+      return `<div class="molecule-view" role="img" aria-label="${esc(label)}">${parse(
+        smiles,
+      )
+        .toSVG(500, 220, undefined, {
+          noImplicitAtomLabelColors: true,
+          noColorOnESRAndCIP: true,
+          studioHalogenLabels: true,
+        })
+        .replace(/rgb\(0,0,0\)/g, "currentColor")
+        .replace(/#000000/g, "currentColor")}</div>`;
     } catch {
       return `<p class="small">Structure preview unavailable. ${esc(label)}</p>`;
     }
@@ -130,6 +139,54 @@ window.MoleculeStudio = (() => {
           .join("")
       : "";
   }
+  const toolGroups = [
+    [
+      "Bonds & editing",
+      [
+        [
+          5,
+          "Bond",
+          "Click an existing bond to cycle single, double and triple",
+        ],
+        [22, "Chain", "Drag to build a carbon chain"],
+        [2, "Select / move", "Drag atoms or select a group"],
+        [4, "Erase", "Click an atom or bond to erase"],
+        [6, "Solid wedge", "Bond toward you"],
+        [23, "Dashed wedge", "Bond away from you"],
+      ],
+    ],
+    [
+      "Atoms",
+      [
+        [11, "C", "Carbon"],
+        [12, "N", "Nitrogen"],
+        [13, "O", "Oxygen"],
+        [30, "S", "Sulfur"],
+        [29, "P", "Phosphorus"],
+        [16, "H", "Explicit hydrogen"],
+        [14, "F", "Fluorine"],
+        [31, "Cl", "Chlorine"],
+        [15, "Br", "Bromine"],
+        [32, "I", "Iodine"],
+      ],
+    ],
+    [
+      "Rings & charges",
+      [
+        [7, "3-ring", "Three-membered ring"],
+        [24, "4-ring", "Four-membered ring"],
+        [8, "5-ring", "Five-membered ring"],
+        [25, "6-ring", "Six-membered ring"],
+        [9, "7-ring", "Seven-membered ring"],
+        [26, "Benzene", "Aromatic six-membered ring"],
+        [10, "Charge +", "Increase atom charge"],
+        [27, "Charge −", "Decrease atom charge"],
+      ],
+    ],
+  ];
+  function toolbar() {
+    return `<details class="molecule-tools" open><summary>Drawing tools <span id="molecule-active-tool">Bond</span></summary><div class="molecule-tool-panel">${toolGroups.map(([label, tools]) => `<fieldset><legend>${label}</legend><div class="molecule-tool-grid">${tools.map(([id, name, help]) => `<button type="button" data-molecule-tool="${id}" aria-pressed="${id === 5}" title="${help}">${name}</button>`).join("")}</div></fieldset>`).join("")}</div></details>`;
+  }
   function open(p, d, slot, onSave) {
     if (document.querySelector("#molecule-dialog")) return;
     const field = p.kind === "molecule" ? "answer" : "moleculeScratch",
@@ -143,14 +200,16 @@ window.MoleculeStudio = (() => {
     dialog.id = "molecule-dialog";
     dialog.className = "molecule-dialog";
     dialog.setAttribute("aria-labelledby", "molecule-title");
-    dialog.innerHTML = `<div class="molecule-dialog-head"><h2 id="molecule-title">${esc(title)}</h2><button type="button" id="molecule-cancel">Cancel</button></div><p id="molecule-instructions">Use the bond tools to draw a carbon skeleton; choose an element to replace an atom. Use wedge bonds for specified stereochemistry. Undo and erase are in the toolbar. You can also enter SMILES below using the keyboard.</p><div id="molecule-editor" aria-label="Molecular drawing canvas" aria-describedby="molecule-instructions"></div><label for="molecule-smiles">SMILES structure (keyboard alternative)</label><div class="molecule-smiles-row"><input id="molecule-smiles" autocomplete="off" spellcheck="false" placeholder="For example: CCO" value="${esc(rows[slot]?.smiles || "")}"><button type="button" id="molecule-load">Load SMILES</button></div><p class="small">Loading replaces the canvas in this dialog. Save commits the drawing; Cancel keeps the previous saved version.</p><p id="molecule-status" role="status" aria-live="polite"></p><div class="actions"><button type="button" id="molecule-save" class="primary">Save drawing</button><button type="button" id="molecule-clear">Clear canvas</button></div>`;
+    dialog.innerHTML = `<div class="molecule-dialog-head"><h2 id="molecule-title">${esc(title)}</h2><button type="button" id="molecule-cancel">Cancel</button></div><p id="molecule-instructions">Choose a tool, then click or drag on the canvas. Click an existing bond to cycle single → double → triple. Choose an element to place it or replace a carbon. Collapse Drawing tools for more room.</p><div class="molecule-drawing-layout">${toolbar()}<div class="molecule-canvas-area"><div class="molecule-view-controls" aria-label="Drawing view controls"><button type="button" id="molecule-undo">Undo</button><button type="button" id="molecule-zoom-out" aria-label="Zoom out">−</button><button type="button" id="molecule-zoom-in" aria-label="Zoom in">+</button><button type="button" id="molecule-fit">Fit drawing</button><button type="button" id="molecule-clean">Tidy bonds</button></div><p id="molecule-tool-help" class="small">Bond: click or drag to draw. The scale stays fixed while you work.</p><div id="molecule-editor" aria-label="Molecular drawing canvas" aria-describedby="molecule-instructions"></div></div></div><p class="small muted">Halogen H labels are hidden. Bond F, Cl, Br or I to your skeleton for a substituent; use Charge − for a halide ion. Explicit H atoms and charges are preserved.</p><label for="molecule-smiles">SMILES structure (keyboard alternative)</label><div class="molecule-smiles-row"><input id="molecule-smiles" autocomplete="off" spellcheck="false" placeholder="For example: CCO" value="${esc(rows[slot]?.smiles || "")}"><button type="button" id="molecule-load">Load SMILES</button></div><p class="small">Loading replaces the canvas in this dialog. Save commits the drawing; Cancel keeps the previous saved version.</p><p id="molecule-status" role="status" aria-live="polite"></p><div class="actions"><button type="button" id="molecule-save" class="primary">Save drawing</button><button type="button" id="molecule-clear">Clear canvas</button></div>`;
     document.body.append(dialog);
     dialog.showModal();
     const status = dialog.querySelector("#molecule-status"),
       input = dialog.querySelector("#molecule-smiles");
     let editor = null,
       dirtyText = false;
+    let themeObserver;
     const close = () => {
+      themeObserver?.disconnect();
       editor?.destroy();
       dialog.remove();
       if (previous?.isConnected) previous.focus();
@@ -168,6 +227,7 @@ window.MoleculeStudio = (() => {
         );
       editor = new OCL.CanvasEditor(dialog.querySelector("#molecule-editor"), {
         initialMode: "molecule",
+        studioUI: true,
       });
       if (rows[slot]?.smiles) {
         let restored = parse(rows[slot].smiles);
@@ -184,7 +244,10 @@ window.MoleculeStudio = (() => {
       editor.setOnChangeListener(({ type }) => {
         if (type === "molecule") {
           try {
-            input.value = editor.getMolecule().toIsomericSmiles();
+            input.value = editor
+              .getMolecule()
+              .getCompactCopy()
+              .toIsomericSmiles();
             dirtyText = false;
             status.textContent = "Unsaved drawing changes.";
           } catch {
@@ -195,6 +258,40 @@ window.MoleculeStudio = (() => {
     } catch (e) {
       status.textContent = e.message;
     }
+    const action = (id, fn) => {
+      dialog.querySelector(id).onclick = () => {
+        try {
+          if (!editor)
+            throw Error("Editor unavailable. Use SMILES below or reload.");
+          fn();
+        } catch (e) {
+          status.textContent = e.message;
+        }
+      };
+    };
+    dialog.querySelectorAll("[data-molecule-tool]").forEach((button) => {
+      button.onclick = () => {
+        if (!editor) return;
+        editor.studioTool(Number(button.dataset.moleculeTool));
+        dialog
+          .querySelectorAll("[data-molecule-tool]")
+          .forEach((b) => b.setAttribute("aria-pressed", String(b === button)));
+        dialog.querySelector("#molecule-active-tool").textContent =
+          button.textContent;
+        dialog.querySelector("#molecule-tool-help").textContent =
+          button.textContent + ": " + button.title + ".";
+      };
+    });
+    action("#molecule-undo", () => editor.studioTool(17));
+    action("#molecule-clean", () => editor.studioTool(1));
+    action("#molecule-fit", () => editor.studioFit());
+    action("#molecule-zoom-in", () => editor.studioZoom(1.2));
+    action("#molecule-zoom-out", () => editor.studioZoom(1 / 1.2));
+    themeObserver = new MutationObserver(() => editor?.studioRefresh());
+    themeObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-theme"],
+    });
     input.oninput = () => {
       dirtyText = true;
       status.textContent = "SMILES changes will be loaded when saved.";
@@ -223,7 +320,9 @@ window.MoleculeStudio = (() => {
     dialog.querySelector("#molecule-save").onclick = () => {
       try {
         const mol =
-          dirtyText || !editor ? parse(input.value) : editor.getMolecule();
+          dirtyText || !editor
+            ? parse(input.value)
+            : editor.getMolecule().getCompactCopy();
         const smiles = mol.toIsomericSmiles();
         parse(smiles);
         while (rows.length <= slot) rows.push({ smiles: "" });
@@ -236,7 +335,8 @@ window.MoleculeStudio = (() => {
           e.message || "This structure could not be saved. Check the drawing.";
       }
     };
-    input.focus();
+    dialog.querySelector("#molecule-cancel").focus({ preventScroll: true });
+    dialog.scrollTop = 0;
   }
   function savedAnswer(raw) {
     return decode(raw)
