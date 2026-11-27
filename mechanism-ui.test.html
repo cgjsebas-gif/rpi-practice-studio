@@ -1,0 +1,7 @@
+<!doctype html><html data-theme="dark"><meta name="viewport" content="width=device-width,initial-scale=1"><meta charset="utf-8"><title>Mechanism UI checks</title><link rel="stylesheet" href="style.css?v=mechanisms13a"><script src="openchemlib.js?v=mechanisms13a"></script><script src="molecule-resources.js?v=mechanisms13a"></script><script src="molecules.js?v=mechanisms13a"></script><script src="mechanisms.js?v=mechanisms13a"></script><body><main><button id="scratch">Open scratch test</button><button id="mol">Open stereo test</button><button id="theme">Toggle theme</button><pre id="result">No edits saved</pre></main><script>
+const data={},p={subject:'Organic Chemistry I',kind:'rubric'};
+const save=(field,value)=>{data[field]=value;result.textContent='Saved '+field;};
+scratch.onclick=()=>MechanismStudio.open(p,data,save);
+mol.onclick=()=>MoleculeStudio.open(p,{...data,moleculeScratch:MoleculeStudio.encode([{smiles:'CC(Cl)Br'}])},0,save);
+theme.onclick=()=>document.documentElement.dataset.theme=document.documentElement.dataset.theme==='dark'?'light':'dark';
+</script></body></html>

@@ -115,6 +115,13 @@ const StudyEngine = (() => {
       .replace(/[.,;:]$/, "")
       .replace(/\s+/g, " ");
   function grade(p, raw, unit) {
+    if (p.kind === "mechanism")
+      return typeof MechanismStudio !== "undefined"
+        ? MechanismStudio.grade(p, raw)
+        : {
+            status: "invalid",
+            message: "Arrow tools unavailable. Reload to retry.",
+          };
     if (p.kind === "molecule")
       return typeof MoleculeStudio !== "undefined"
         ? MoleculeStudio.grade(p, raw)
@@ -254,6 +261,7 @@ const StudyEngine = (() => {
           units: str(d.units, 30),
           scratchpad: str(d.scratchpad),
           moleculeScratch: str(d.moleculeScratch, 18000),
+          mechanismScratch: str(d.mechanismScratch, 18000),
         };
     for (const [id, n] of Object.entries(raw.notes || {}))
       if (hs.has(id)) s.notes[id] = str(n);

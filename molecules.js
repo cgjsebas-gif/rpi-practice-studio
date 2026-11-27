@@ -48,7 +48,7 @@ window.MoleculeStudio = (() => {
       );
     let mol;
     try {
-      mol = OCL.Molecule.fromSmiles(smiles);
+      mol = OCL.Molecule.fromSmiles(smiles, { makeHydrogenExplicit: true });
     } catch {
       throw Error(
         "Could not read this structure. Check SMILES syntax, ring numbers and atom valences.",
@@ -104,6 +104,44 @@ window.MoleculeStudio = (() => {
       };
     }
   }
+  function stereoNotes(molecule) {
+    try {
+      const mol = molecule.getCompactCopy();
+      mol.ensureHelperArrays(OCL.Molecule.cHelperCIP);
+      const uncertain = [],
+        problems = [],
+        bonds = [];
+      for (let i = 0; i < mol.getAllAtoms(); i++) {
+        if (mol.getAtomParity(i) === OCL.Molecule.cAtomParityUnknown)
+          uncertain.push(i + 1);
+        if (mol.getStereoProblem(i)) problems.push(i + 1);
+      }
+      for (let i = 0; i < mol.getAllBonds(); i++)
+        if (mol.getBondParity(i) === OCL.Molecule.cBondParityUnknown)
+          bonds.push(
+            `${mol.getBondAtom(0, i) + 1}–${mol.getBondAtom(1, i) + 1}`,
+          );
+      const notes = [];
+      if (uncertain.length)
+        notes.push(
+          `3D arrangement not specified or unresolved at atom(s) ${uncertain.join(", ")}. If this question requires R/S, use a solid wedge toward you or a dashed wedge away from you, then recheck. A flat drawing does not declare a racemic mixture.`,
+        );
+      if (bonds.length)
+        notes.push(
+          `Bonds between atoms ${bonds.join(", ")} have unresolved stereochemistry. For a stereogenic double bond, put the substituents on the intended E/Z sides; avoid contradictory wedges.`,
+        );
+      if (problems.length)
+        notes.push(
+          `Purple/magenta at atom(s) ${problems.join(", ")} or adjacent bonds is a stereochemistry warning: missing, contradictory, or unsuitable wedge/dash information. It is not an answer grade. Enable atom numbers to locate the center, then check its substituents and bonds.`,
+        );
+      return (
+        notes.join(" ") ||
+        "No unresolved stereochemistry was detected in this drawing. This is not a correctness check for your answer."
+      );
+    } catch {
+      return "Stereo check unavailable while this structure is incomplete. Check bonds and atom valences first.";
+    }
+  }
   function svg(smiles, label = "Molecular structure") {
     try {
       return `<div class="molecule-view" role="img" aria-label="${esc(label)}">${parse(
@@ -121,7 +159,8 @@ window.MoleculeStudio = (() => {
     }
   }
   function section(p, d, locked = false) {
-    if (p.subject !== "Organic Chemistry I") return "";
+    if (p.subject !== "Organic Chemistry I" || p.kind === "mechanism")
+      return "";
     const molecular = p.kind === "molecule",
       structures = decode(molecular ? d.answer : d.moleculeScratch);
     const slots = molecular
@@ -200,7 +239,7 @@ window.MoleculeStudio = (() => {
     dialog.id = "molecule-dialog";
     dialog.className = "molecule-dialog";
     dialog.setAttribute("aria-labelledby", "molecule-title");
-    dialog.innerHTML = `<div class="molecule-dialog-head"><h2 id="molecule-title">${esc(title)}</h2><button type="button" id="molecule-cancel">Cancel</button></div><p id="molecule-instructions">Choose a tool, then click or drag on the canvas. Click an existing bond to cycle single → double → triple. Choose an element to place it or replace a carbon. Collapse Drawing tools for more room.</p><div class="molecule-drawing-layout">${toolbar()}<div class="molecule-canvas-area"><div class="molecule-view-controls" aria-label="Drawing view controls"><button type="button" id="molecule-undo">Undo</button><button type="button" id="molecule-zoom-out" aria-label="Zoom out">−</button><button type="button" id="molecule-zoom-in" aria-label="Zoom in">+</button><button type="button" id="molecule-fit">Fit drawing</button><button type="button" id="molecule-clean">Tidy bonds</button></div><p id="molecule-tool-help" class="small">Bond: click or drag to draw. The scale stays fixed while you work.</p><div id="molecule-editor" aria-label="Molecular drawing canvas" aria-describedby="molecule-instructions"></div></div></div><p class="small muted">Halogen H labels are hidden. Bond F, Cl, Br or I to your skeleton for a substituent; use Charge − for a halide ion. Explicit H atoms and charges are preserved.</p><label for="molecule-smiles">SMILES structure (keyboard alternative)</label><div class="molecule-smiles-row"><input id="molecule-smiles" autocomplete="off" spellcheck="false" placeholder="For example: CCO" value="${esc(rows[slot]?.smiles || "")}"><button type="button" id="molecule-load">Load SMILES</button></div><p class="small">Loading replaces the canvas in this dialog. Save commits the drawing; Cancel keeps the previous saved version.</p><p id="molecule-status" role="status" aria-live="polite"></p><div class="actions"><button type="button" id="molecule-save" class="primary">Save drawing</button><button type="button" id="molecule-clear">Clear canvas</button></div>`;
+    dialog.innerHTML = `<div class="molecule-dialog-head"><h2 id="molecule-title">${esc(title)}</h2><button type="button" id="molecule-cancel">Cancel</button></div><p id="molecule-instructions">Choose a tool, then click or drag on the canvas. Click an existing bond to cycle single → double → triple. Choose an element to place it or replace a carbon. Collapse Drawing tools for more room.</p><div class="molecule-drawing-layout">${toolbar()}<div class="molecule-canvas-area"><div class="molecule-view-controls" aria-label="Drawing view controls"><button type="button" id="molecule-undo">Undo</button><button type="button" id="molecule-zoom-out" aria-label="Zoom out">−</button><button type="button" id="molecule-zoom-in" aria-label="Zoom in">+</button><button type="button" id="molecule-fit">Fit drawing</button><button type="button" id="molecule-clean">Tidy bonds</button></div><p id="molecule-tool-help" class="small">Bond: click or drag to draw. The scale stays fixed while you work.</p><div id="molecule-editor" aria-label="Molecular drawing canvas" aria-describedby="molecule-instructions"></div></div></div><p class="small muted">Halogen H labels are hidden. Bond F, Cl, Br or I to your skeleton for a substituent; use Charge − for a halide ion. Explicit H atoms and charges are preserved.</p><label for="molecule-smiles">SMILES structure (keyboard alternative)</label><div class="molecule-smiles-row"><input id="molecule-smiles" autocomplete="off" spellcheck="false" placeholder="For example: CCO" value="${esc(rows[slot]?.smiles || "")}"><button type="button" id="molecule-load">Load SMILES</button></div><p class="small">Loading replaces the canvas in this dialog. Save commits the drawing; Cancel keeps the previous saved version.</p><details class="molecule-legend"><summary>What do chirality messages and bond colors mean?</summary><p><strong>Unknown chirality:</strong> the editor cannot assign all stereocenters from the current drawing. This often means a wedge/dash is missing or ambiguous. It does not mean the molecule is achiral, and it does not declare a racemic mixture. Connectivity-only questions can accept unspecified stereochemistry.</p><p><strong>Purple/magenta atom or bond:</strong> a local stereochemistry concern, such as missing, contradictory or inappropriate stereobonds. Check whether the center has four different substituents, then set the requested wedge/dash arrangement. Hover/selection highlights are editing cues, not grades.</p><p><strong>Solid wedge:</strong> toward you; <strong>dashed wedge:</strong> away from you; the narrow end identifies the stereocenter. <strong>R/S:</strong> a configuration label, not a reaction direction. <strong>E/Z:</strong> relative placement of high-priority groups on a stereogenic double bond.</p></details><label class="check"><input type="checkbox" id="molecule-numbers"> Show atom numbers for stereo checks</label><p id="molecule-stereo" class="molecule-stereo" role="status"></p><button type="button" id="molecule-arrows">Draw electron arrows from this structure</button><p class="small">This opens a separate connectivity sketch for electron flow. Saving arrows keeps the scratchpad; save the molecule separately to keep structure edits. Starting here replaces any previous arrow scratchpad only when you choose Save arrows.</p><p id="molecule-status" role="status" aria-live="polite"></p><div class="actions"><button type="button" id="molecule-save" class="primary">Save drawing</button><button type="button" id="molecule-clear">Clear canvas</button></div>`;
     document.body.append(dialog);
     dialog.showModal();
     const status = dialog.querySelector("#molecule-status"),
@@ -249,6 +288,9 @@ window.MoleculeStudio = (() => {
               .getCompactCopy()
               .toIsomericSmiles();
             dirtyText = false;
+            dialog.querySelector("#molecule-stereo").textContent = stereoNotes(
+              editor.getMolecule(),
+            );
             status.textContent = "Unsaved drawing changes.";
           } catch {
             status.textContent = "Check atom valence and bonds.";
@@ -291,6 +333,19 @@ window.MoleculeStudio = (() => {
     themeObserver.observe(document.documentElement, {
       attributes: true,
       attributeFilter: ["data-theme"],
+    });
+    dialog.querySelector("#molecule-numbers").onchange = (e) =>
+      editor?.studioNumbers(e.target.checked);
+    dialog.querySelector("#molecule-stereo").textContent = editor
+      ? stereoNotes(editor.getMolecule())
+      : "";
+    action("#molecule-arrows", () => {
+      if (!window.MechanismStudio)
+        throw Error("Arrow tools unavailable. Reload to retry.");
+      const mol = dirtyText
+        ? parse(input.value)
+        : editor.getMolecule().getCompactCopy();
+      MechanismStudio.open(p, d, onSave, MechanismStudio.fromMolecule(mol));
     });
     input.oninput = () => {
       dirtyText = true;
@@ -347,5 +402,15 @@ window.MoleculeStudio = (() => {
       )
       .join("");
   }
-  return { encode, decode, grade, section, solutions, open, svg, savedAnswer };
+  return {
+    encode,
+    decode,
+    grade,
+    section,
+    solutions,
+    open,
+    svg,
+    savedAnswer,
+    stereoNotes,
+  };
 })();

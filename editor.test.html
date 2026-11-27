@@ -1,4 +1,4 @@
-<!doctype html><html data-theme="dark"><meta charset="utf-8"><link rel="stylesheet" href="style.css?v=editor12c"><script src="openchemlib.js?v=editor12c"></script><script src="molecule-resources.js?v=editor12c"></script><script src="molecules.js?v=editor12c"></script><title>Editor regression checks</title><body><button id="run">Run drawing checks</button><pre id="result"></pre><div id="host" style="height:400px;width:600px"></div><script>
+<!doctype html><html data-theme="dark"><meta charset="utf-8"><link rel="stylesheet" href="style.css?v=mechanisms13a"><script src="openchemlib.js?v=mechanisms13a"></script><script src="molecule-resources.js?v=mechanisms13a"></script><script src="molecules.js?v=mechanisms13a"></script><title>Editor regression checks</title><body><button id="run">Run drawing checks</button><pre id="result"></pre><div id="host" style="height:400px;width:600px"></div><script>
 run.onclick=async()=>{
 const out=[]; const check=(ok,s)=>{out.push((ok?'PASS ':'FAIL ')+s);result.textContent=out.join('\n');if(!ok)throw Error(s)};
 const tick=()=>new Promise(r=>setTimeout(r,100));

@@ -1760,3 +1760,140 @@ h4,
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
+/* Electron-flow drawing uses the same readable colors in both themes. */
+:root {
+  --arrow-ink: #005e9a;
+}
+[data-theme="dark"] {
+  --arrow-ink: #8bd5ff;
+}
+.mechanism-entry {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 16px;
+  margin: 20px 0;
+  background: var(--surface);
+}
+.mechanism-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-width: 0;
+  background: var(--molecule-paper);
+  color: var(--molecule-ink);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  touch-action: manipulation;
+}
+.mechanism-canvas text {
+  font-family: system-ui, sans-serif;
+}
+.anchor-id {
+  fill: var(--muted);
+}
+.electron-arrow {
+  stroke: var(--arrow-ink);
+  fill: none;
+  stroke-width: 3;
+  pointer-events: none;
+}
+.mechanism-anchor {
+  fill: transparent;
+  stroke: transparent;
+  cursor: pointer;
+}
+.mechanism-anchor:hover,
+.mechanism-anchor.selected {
+  fill: color-mix(in srgb, var(--accent) 15%, transparent);
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+.flow-tools,
+.flow-selects {
+  display: flex;
+  align-items: end;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+.flow-tools label,
+.flow-selects label {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+.flow-tools select,
+.flow-selects select {
+  width: 100%;
+  min-height: 44px;
+}
+.flow-arrow-list {
+  padding-left: 24px;
+}
+.flow-arrow-list li {
+  padding: 6px 0;
+}
+.flow-arrow-list button {
+  min-height: 44px;
+  margin-left: 8px;
+}
+#flow-status {
+  min-height: 2em;
+  color: var(--ink);
+}
+.molecule-stereo {
+  padding: 12px;
+  border-left: 3px solid var(--accent);
+  background: var(--panel);
+}
+.molecule-legend {
+  margin: 14px 0;
+}
+.mechanism-dialog {
+  width: min(980px, calc(100vw - 24px));
+}
+@media (max-width: 540px) {
+  .flow-selects {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+  .mechanism-entry {
+    padding: 10px;
+  }
+}
+.mechanism-dialog {
+  font-size: 14px;
+  line-height: 1.5;
+}
+.mechanism-dialog h2 {
+  margin: 0;
+}
+.mechanism-dialog h3 {
+  margin: 10px 0 6px;
+}
+.mechanism-dialog p {
+  margin: 8px 0;
+}
+.mechanism-dialog .flow-tools {
+  margin: 8px 0;
+}
+#flow-drawing {
+  overflow: auto;
+  max-height: 340px;
+  border-radius: 10px;
+}
+#flow-drawing .mechanism-canvas {
+  max-height: none;
+}
+@media (min-width: 700px) {
+  #flow-drawing .mechanism-canvas {
+    height: 300px;
+  }
+}
+#flow-drawing .mechanism-canvas {
+  width: calc(100% * var(--flow-zoom, 1));
+}
+@media (min-width: 700px) {
+  #flow-drawing .mechanism-canvas {
+    height: calc(300px * var(--flow-zoom, 1));
+  }
+}

@@ -53,6 +53,10 @@ replace(
       if ([1, 17].includes(tool)) area.buttonPressed(tool);
       else this.#editorArea.toolChanged(tool);
     }
+    studioNumbers(show) {
+      this.#checkNotDestroyed();
+      this.#editorArea.getGenericEditorArea().setDisplayMode(1024 | 4096 | 536870912 | (show ? 2 : 0));
+    }
     studioRefresh() {
       this.#checkNotDestroyed();
       this.#editorArea.getGenericEditorArea().update(1);
@@ -95,4 +99,5 @@ replace(
   "    if (options.noImplicitHydrogen)\n      displayMode |= 8192;",
   "    if (options.noImplicitHydrogen)\n      displayMode |= 8192;\n    if (options.studioHalogenLabels) displayMode |= 536870912;",
 );
+replace('isoStr = valueOf_18(atom);', 'isoStr = valueOf_18(atom + 1);');
 fs.writeFileSync(process.argv[3], source);

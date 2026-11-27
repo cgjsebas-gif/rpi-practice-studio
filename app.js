@@ -288,6 +288,17 @@ function bootStudio() {
     persist();
     render();
   }
+  function openMechanism() {
+    if (
+      isExam() &&
+      state.session.responses[state.session.index]?.status === "submitted"
+    )
+      return;
+    window.MechanismStudio?.open(current(), draft(), (field, value) => {
+      setDraft(field, value);
+      render();
+    });
+  }
   function openMolecule(slot) {
     if (
       isExam() &&
@@ -312,7 +323,10 @@ function bootStudio() {
       const validForActivity =
         E.grade(question, entered.answer, entered.units ?? question.units)
           .status !== "invalid";
-      if (question.kind === "molecule" && !validForActivity) {
+      if (
+        ["molecule", "mechanism"].includes(question.kind) &&
+        !validForActivity
+      ) {
         feedback = E.grade(question, entered.answer);
         render();
         return;
@@ -653,7 +667,7 @@ function bootStudio() {
       h = hub(p.hub),
       attempted = state.attempts.some((a) => a.id === p.id),
       units = p.units;
-    return `<div class="breadcrumbs"><button onclick="go('library')">Practice library</button><span>/ ${esc(p.subject)} / ${esc(h.title)}</span></div><div class="session-strip"><span>${esc(s?.mode || "Guided practice")} · ${s ? `${s.index + 1} / ${s.ids.length}` : "1 / 1"}</span><span id="timer" role="timer" aria-label="Time remaining"></span><button onclick="openQuickReference()">Quick reference / scratchpad</button><button onclick="finish()">Finish & review</button><button onclick="go('library')">Save & leave <kbd>Esc</kbd></button></div><p class="shortcut-note">Outside text fields: <kbd>Enter</kbd> check / continue · <kbd>H</kbd> hint · <kbd>R</kbd> flag · <kbd>Esc</kbd> leave · 1–4 select choices when available</p><div class="practice-layout"><article class="panel question"><div class="question-top"><span class="badge">${esc(p.difficulty)} · ${esc(p.type)} · ~${p.minutes} min</span><button aria-pressed="${state.saved.includes(p.id)}" onclick="toggle('saved','${p.id}')">${state.saved.includes(p.id) ? "★ Saved" : "☆ Save"}</button></div><h1 id="main-heading" tabindex="-1">${esc(p.title)}</h1><p class="prompt">${esc(p.prompt)}</p>${safeVisual(p)}<details><summary>Learning objective, prerequisites & source</summary><p><strong>Objective:</strong> ${esc(p.objective)}</p><p><strong>Prerequisites:</strong> ${esc(h.prereqs.map((x) => hub(x)?.title).join(", ") || "Basic algebra or careful reading")}</p><p><strong>Subtopic:</strong> ${esc(p.subtopic)}</p><p class="small">${esc(p.source)}</p></details>${window.MoleculeStudio?.section(p, d, isExam() && s.responses[s.index]?.status === "submitted") || ""}<form onsubmit="checkAnswer(event)"><fieldset class="answer-fields" ${isExam() && s.responses[s.index]?.status === "submitted" ? "disabled" : ""}><label for="work">${p.subject === "Physics I" ? "Organized working" : "Your reasoning / scratch work"}</label><textarea id="work" class="working" rows="4" placeholder="Given → assumptions → principle → symbolic setup → calculation → check" oninput="setDraft('work',this.value)">${esc(d.work)}</textarea>${p.subject === "Physics I" ? `<details class="workcheck"><summary>Physics organization check</summary>${["Define the system and given quantities with units", "Draw relevant forces / axes or a system boundary", "State the principle and symbolic equation", "Check dimensions, sign and physical reasonableness"].map((t, i) => `<label class="check"><input type="checkbox" ${workChecks[i] ? "checked" : ""} onchange="workChecks[${i}]=this.checked">${t}</label>`).join("")}<button type="button" onclick="checkWork()">Check organization</button><p id="work-message" role="status">${esc(workMessage)}</p><p class="small muted">A checklist checks your organization, not the correctness of your derivation.</p></details>` : ""}${
+    return `<div class="breadcrumbs"><button onclick="go('library')">Practice library</button><span>/ ${esc(p.subject)} / ${esc(h.title)}</span></div><div class="session-strip"><span>${esc(s?.mode || "Guided practice")} · ${s ? `${s.index + 1} / ${s.ids.length}` : "1 / 1"}</span><span id="timer" role="timer" aria-label="Time remaining"></span><button onclick="openQuickReference()">Quick reference / scratchpad</button><button onclick="finish()">Finish & review</button><button onclick="go('library')">Save & leave <kbd>Esc</kbd></button></div><p class="shortcut-note">Outside text fields: <kbd>Enter</kbd> check / continue · <kbd>H</kbd> hint · <kbd>R</kbd> flag · <kbd>Esc</kbd> leave · 1–4 select choices when available</p><div class="practice-layout"><article class="panel question"><div class="question-top"><span class="badge">${esc(p.difficulty)} · ${esc(p.type)} · ~${p.minutes} min</span><button aria-pressed="${state.saved.includes(p.id)}" onclick="toggle('saved','${p.id}')">${state.saved.includes(p.id) ? "★ Saved" : "☆ Save"}</button></div><h1 id="main-heading" tabindex="-1">${esc(p.title)}</h1><p class="prompt">${esc(p.prompt)}</p>${safeVisual(p)}<details><summary>Learning objective, prerequisites & source</summary><p><strong>Objective:</strong> ${esc(p.objective)}</p><p><strong>Prerequisites:</strong> ${esc(h.prereqs.map((x) => hub(x)?.title).join(", ") || "Basic algebra or careful reading")}</p><p><strong>Subtopic:</strong> ${esc(p.subtopic)}</p><p class="small">${esc(p.source)}</p></details>${window.MoleculeStudio?.section(p, d, isExam() && s.responses[s.index]?.status === "submitted") || ""}${window.MechanismStudio?.section(p, d, isExam() && s.responses[s.index]?.status === "submitted") || ""}<form onsubmit="checkAnswer(event)"><fieldset class="answer-fields" ${isExam() && s.responses[s.index]?.status === "submitted" ? "disabled" : ""}><label for="work">${p.subject === "Physics I" ? "Organized working" : "Your reasoning / scratch work"}</label><textarea id="work" class="working" rows="4" placeholder="Given → assumptions → principle → symbolic setup → calculation → check" oninput="setDraft('work',this.value)">${esc(d.work)}</textarea>${p.subject === "Physics I" ? `<details class="workcheck"><summary>Physics organization check</summary>${["Define the system and given quantities with units", "Draw relevant forces / axes or a system boundary", "State the principle and symbolic equation", "Check dimensions, sign and physical reasonableness"].map((t, i) => `<label class="check"><input type="checkbox" ${workChecks[i] ? "checked" : ""} onchange="workChecks[${i}]=this.checked">${t}</label>`).join("")}<button type="button" onclick="checkWork()">Check organization</button><p id="work-message" role="status">${esc(workMessage)}</p><p class="small muted">A checklist checks your organization, not the correctness of your derivation.</p></details>` : ""}${
       Array.isArray(p.options)
         ? `<div class="choice-options" role="group" aria-label="Answer choices">${p.options
             .slice(0, 4)
@@ -663,7 +677,7 @@ function bootStudio() {
             )
             .join("")}</div>`
         : ""
-    }<div class="answer-grid" ${p.kind === "molecule" ? "hidden" : ""}><div><label for="answer">${p.kind === "rubric" ? "Your explanation / recall" : "Your answer"}</label>${p.kind === "rubric" ? `<textarea id="answer" rows="4" required oninput="setDraft('answer',this.value)" placeholder="Retrieve or reason first. You will assess against a rubric.">${esc(d.answer)}</textarea>` : `<input id="answer" type="text" ${p.kind === "molecule" ? "" : "required"} value="${esc(d.answer)}" oninput="setDraft('answer',this.value)" placeholder="${p.kind === "number" ? "Number, 1/3, or 2.5e-3" : "Your response"}">`}</div>${
+    }<div class="answer-grid" ${["molecule", "mechanism"].includes(p.kind) ? "hidden" : ""}><div><label for="answer">${p.kind === "rubric" ? "Your explanation / recall" : "Your answer"}</label>${p.kind === "rubric" ? `<textarea id="answer" rows="4" required oninput="setDraft('answer',this.value)" placeholder="Retrieve or reason first. You will assess against a rubric.">${esc(d.answer)}</textarea>` : `<input id="answer" type="text" ${["molecule", "mechanism"].includes(p.kind) ? "" : "required"} value="${esc(d.answer)}" oninput="setDraft('answer',this.value)" placeholder="${p.kind === "number" ? "Number, 1/3, or 2.5e-3" : "Your response"}">`}</div>${
       p.kind === "number" && units
         ? `<div><label for="answer-units">Units</label><input id="answer-units" list="unit-list" value="${esc(d.units ?? units)}" oninput="setDraft('units',this.value)"><datalist id="unit-list">${Object.keys(
             E.units,
@@ -689,7 +703,7 @@ function bootStudio() {
       )
       .join(
         "",
-      )}${!attempted && !isExam() ? '<p class="small muted">Submit your own attempt to unlock the full solution.</p>' : ""}${help ? `<div class="help-content ${help === "solution" ? "solution" : ""}" role="status"><h3>${help === "solution" ? "Worked solution" : "Guidance"}</h3><p class="preline">${esc(p[help])}</p>${help === "solution" ? window.MoleculeStudio?.solutions(p) || "" : ""}${help === "solution" ? `<p class="small">${esc(checkNote(p))}</p>` : ""}</div>` : ""}</section><section class="panel"><h3>Useful reminders</h3><p>${isExam() ? "Submit your own reasoning. You can revisit locked responses, but cannot edit them." : esc(h.mistakes[0]) + " is a common pitfall in this topic."}</p><button class="list-link" ${isExam() ? "disabled" : ""} onclick="go('reference')">Equations & unit converter →</button><p class="small muted">Responses, drafts and session position save locally. Leaving this page does not reveal or discard an answer.</p></section></aside></div>`;
+      )}${!attempted && !isExam() ? '<p class="small muted">Submit your own attempt to unlock the full solution.</p>' : ""}${help ? `<div class="help-content ${help === "solution" ? "solution" : ""}" role="status"><h3>${help === "solution" ? "Worked solution" : "Guidance"}</h3><p class="preline">${esc(p[help])}</p>${help === "solution" ? (window.MoleculeStudio?.solutions(p) || "") + (window.MechanismStudio?.solutions(p) || "") : ""}${help === "solution" ? `<p class="small">${esc(checkNote(p))}</p>` : ""}</div>` : ""}</section><section class="panel"><h3>Useful reminders</h3><p>${isExam() ? "Submit your own reasoning. You can revisit locked responses, but cannot edit them." : esc(h.mistakes[0]) + " is a common pitfall in this topic."}</p><button class="list-link" ${isExam() ? "disabled" : ""} onclick="go('reference')">Equations & unit converter →</button><p class="small muted">Responses, drafts and session position save locally. Leaving this page does not reveal or discard an answer.</p></section></aside></div>`;
   }
   function checkWork() {
     let n = Object.values(workChecks).filter(Boolean).length;
@@ -959,7 +973,7 @@ function bootStudio() {
         .reverse()
         .map(
           (a) =>
-            `<details><summary>${a.status === "self" ? "○ Pending self-check" : a.correct ? "✓ Correct" : "↺ Review"} · ${esc(problem(a.id).title)} · ${new Date(a.at).toLocaleDateString()}${a.selfAssessed ? " · self-assessed" : ""}</summary><p>Your answer: ${problem(a.id).kind === "molecule" ? window.MoleculeStudio?.savedAnswer(a.answer) || "Saved molecule drawing" : esc(a.answer)} ${esc(a.units || "")}</p><p class="preline">${esc(a.work)}</p><button onclick="openProblem('${a.id}')">Retry problem</button></details>`,
+            `<details><summary>${a.status === "self" ? "○ Pending self-check" : a.correct ? "✓ Correct" : "↺ Review"} · ${esc(problem(a.id).title)} · ${new Date(a.at).toLocaleDateString()}${a.selfAssessed ? " · self-assessed" : ""}</summary><p>Your answer: ${problem(a.id).kind === "mechanism" ? window.MechanismStudio?.savedAnswer(problem(a.id), a.answer) || "Saved arrows" : problem(a.id).kind === "molecule" ? window.MoleculeStudio?.savedAnswer(a.answer) || "Saved molecule drawing" : esc(a.answer)} ${esc(a.units || "")}</p><p class="preline">${esc(a.work)}</p><button onclick="openProblem('${a.id}')">Retry problem</button></details>`,
         )
         .join("") || "<p>Your first attempt will start the history.</p>"
     }</section>`;
@@ -1030,6 +1044,7 @@ function bootStudio() {
     draft,
     setDraft,
     openMolecule,
+    openMechanism,
     confirmSessionStart,
     cancelSessionStart,
     choose,

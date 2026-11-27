@@ -49,10 +49,12 @@ vm.createContext(c);
 for (const file of [
   "storage.js",
   "questions.js",
+  "mechanism-questions.js",
   "content.js",
   "scope.js",
   "openchemlib.js",
   "molecules.js",
+  "mechanisms.js",
   "engine.js",
   "diagrams.js",
   "orbit-core.js",
@@ -276,4 +278,23 @@ c.finish();
 assert.equal(c.state.session.responses[0].status, "correct");
 console.log(
   "PASS controller molecular partial validation, immutable exam submission and final grading",
+);
+c.start(["v6-mech-sn1"], "Practice exam", 30);
+c.setDraft("answer", "not-json");
+c.checkAnswer({ preventDefault() {} });
+assert.notEqual(c.state.session.responses[0]?.status, "submitted");
+const mechanismQ = vm.runInContext("bank.find(p=>p.id==='v6-mech-sn1')", c);
+const mechanismRaw = c.MechanismStudio.encode({
+  version: 1,
+  steps: mechanismQ.mechanismSteps.map((s) => ({ arrows: s.expected })),
+});
+c.setDraft("answer", mechanismRaw);
+c.checkAnswer({ preventDefault() {} });
+assert.equal(c.state.session.responses[0].status, "submitted");
+c.setDraft("answer", "overwrite");
+assert.equal(c.state.session.responses[0].answer, mechanismRaw);
+c.finish();
+assert.equal(c.state.session.responses[0].status, "correct");
+console.log(
+  "PASS multi-step mechanism exam validation, locking and end-of-exam grading",
 );
