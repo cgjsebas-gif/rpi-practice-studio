@@ -7,6 +7,7 @@ window.StudioStorage = (() => {
     "rpi-studio-theme",
     "rpi-orbitarium-v1",
     "rpi-study-rewards-v1",
+    "rpi-skills-v1",
   ];
   let envelope = { version: 3, domains: {} },
     blocked = false,

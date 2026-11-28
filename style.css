@@ -1897,3 +1897,5 @@ h4,
     height: calc(300px * var(--flow-zoom, 1));
   }
 }
+
+.skill-satellite-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}.skill-satellites{margin-top:30px}.skill-satellite-grid svg{display:block;margin:auto;animation:satellite-float 7s ease-in-out infinite}.skill-item{margin:12px 0}.skill-item input[type=url],.skill-item textarea{width:100%}@keyframes satellite-float{50%{transform:translateY(-8px) rotate(5deg)}}@media(prefers-reduced-motion:reduce){.skill-satellite-grid svg{animation:none}}

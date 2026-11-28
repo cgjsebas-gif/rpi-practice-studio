@@ -19,6 +19,7 @@ window.StudioRouter = (() => {
     "summary",
     "orbitarium",
     "assignments",
+    "skills",
     "practice",
   ];
   const slug = (course) =>

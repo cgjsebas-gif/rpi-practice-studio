@@ -121,6 +121,7 @@ window.StudioBackup = (() => {
       "rpi-studio-theme",
       "rpi-orbitarium-v1",
       "rpi-study-rewards-v1",
+      "rpi-skills-v1",
     ];
     for (const [key, value] of Object.entries(next.domains)) {
       if (!allowed.includes(key) || typeof value !== "string")
@@ -131,7 +132,8 @@ window.StudioBackup = (() => {
         continue;
       }
       const data = JSON.parse(value);
-      if (key === "rpi-orbitarium-v1")
+      if (key === "rpi-skills-v1") next.domains[key] = JSON.stringify(SkillStudio.validate(data));
+      else if (key === "rpi-orbitarium-v1")
         next.domains[key] = JSON.stringify(orbit(data));
       else if (key === "rpi-study-rewards-v1")
         next.domains[key] = JSON.stringify(StudyConsistency.validate(data));

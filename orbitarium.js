@@ -219,7 +219,7 @@ window.Orbitarium = (() => {
       )
       .join(
         "",
-      )}</select></label><label>Submission timing<select onchange="Orbitarium.timingFilter(this.value)">${[["all","All worlds"],["on-time","On-time"],["late","Late (Moon)"],["unknown","Timing unknown"]].map(([v,l])=>`<option value="${v}" ${timingFilter===v ? "selected" : ""}>${l}</option>`).join("")}</select></label><p class="moon-legend">◌ Moon = completed after the due date. Missing dates stay unknown. All-day deadlines end at midnight Eastern.</p><div id="orbit-results"></div><p class="orbit-foot">A permanent record of effort. Fictional worlds, real accomplishments.<br>Calendar sync is read-only. A past due date or “confirmed” event is never proof of completion.</p><dialog id="orbit-dialog" class="orbitarium orbit-dialog" aria-labelledby="orbit-dialog-title"></dialog></section>`;
+      )}</select></label><label>Submission timing<select onchange="Orbitarium.timingFilter(this.value)">${[["all","All worlds"],["on-time","On-time"],["late","Late (Moon)"],["unknown","Timing unknown"]].map(([v,l])=>`<option value="${v}" ${timingFilter===v ? "selected" : ""}>${l}</option>`).join("")}</select></label><p class="moon-legend">◌ Moon = completed after the due date. Missing dates stay unknown. All-day deadlines end at midnight Eastern.</p><div id="orbit-results"></div>${window.SkillStudio?.satellites() || ""}<p class="orbit-foot">A permanent record of effort. Fictional worlds, real accomplishments.<br>Calendar sync is read-only. A past due date or “confirmed” event is never proof of completion.</p><dialog id="orbit-dialog" class="orbitarium orbit-dialog" aria-labelledby="orbit-dialog-title"></dialog></section>`;
   }
   function list() {
     return data.planets.filter((p) =>
@@ -249,9 +249,10 @@ window.Orbitarium = (() => {
           "data:image/svg+xml;charset=utf-8," + encodeURIComponent(C.sprite(p));
         return image;
       });
+    const skillFleet = window.SkillStudio?.completed() || [];
     let t = 0,
       last = -100,
-      positions = [];
+      positions = [], satellitePositions = [];
     function draw(now) {
       if (!canvas.isConnected) return;
       if (now - last < 33) {
@@ -281,6 +282,7 @@ window.Orbitarium = (() => {
         else { ctx.rotate(seed+t); ctx.fillRect(-5,-3,10,6); ctx.fillRect(-3,-5,6,10); ctx.fillStyle="#635d70";ctx.fillRect(0,-2,3,3); }
         ctx.restore();
       });
+      satellitePositions = window.SkillStudio?.drawSatellites(ctx,t,skillFleet) || [];
       drawCenter(ctx, t);
       ps.forEach((p, i) => {
         let ring = Math.floor(i / 6) + 1,
@@ -329,7 +331,9 @@ window.Orbitarium = (() => {
       const i = positions.findIndex(
         (p) => p && Math.hypot(p.x - x, p.y - y) < 26,
       );
-      if (i >= 0) open(page * 24 + i);
+      const satellite = satellitePositions.find(p=>Math.hypot(p.x-x,p.y-y)<23);
+      if(satellite) SkillStudio.openSatellite(satellite.id);
+      else if (i >= 0) open(page * 24 + i);
     };
   }
   function modal(title, html) {
