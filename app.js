@@ -1,13 +1,9 @@
 "use strict";
-function launchStudio(){
 try {
   bootStudio();
 } catch (error) {
   studioFailure(error);
 }
-}
-if(window.OrganicFinals) window.OrganicFinals.restore().finally(launchStudio);
-else launchStudio();
 function studioFailure(error) {
   console.error("Study view failed", error);
   const root = document.getElementById("app");
@@ -46,7 +42,7 @@ function bootStudio() {
       );
   const E = StudyEngine,
     problemIds = bank.map((p) => p.id),
-    allProblemIds = [...new Set([...problemIds,...archivedBank.map(p=>p.id),...(window.OrganicFinals?.ids||[])])],
+    allProblemIds = [...problemIds,...archivedBank.map(p=>p.id)],
     hubIds = [...hubs, ...archivedHubs].map((h) => h.id),
     courses = [...new Set(hubs.map((h) => h.course))];
   let recoveryBlocked = false;
@@ -508,6 +504,7 @@ function bootStudio() {
     return a;
   }
   function sourceLabel(h) {
+    if(h.problems.some(id=>problem(id)?.paper))return "Organic Chemistry I · Exam practice";
     if(h.problems.some(id=>id.startsWith("RPI-")))return "Studio + back exams";
     return h.source === "original"
       ? "Original practice"
@@ -515,7 +512,7 @@ function bootStudio() {
   }
   function sourceInfo(h) {
     let s = sources[h.source];
-    return `<details class="source"><summary>Source & scope</summary><p>${s.url ? `<a href="${s.url}" target="_blank" rel="noopener">${esc(s.title)} ↗</a>` : esc(s.title)}</p><p>${esc(s.note)}</p><p>PHYS 1100 back exams are credited separately in the practice library.</p></details>`;
+    return `<details class="source"><summary>Source & scope</summary><p>${s.url ? `<a href="${s.url}" target="_blank" rel="noopener">${esc(s.title)} ↗</a>` : esc(s.title)}</p><p>${esc(s.note)}</p><p>Exam questions are credited by paper in the practice library.</p></details>`;
   }
   function heading(k, title, desc) {
     return `<header class="page-head"><span class="eyebrow">${esc(k)}</span><h1 id="main-heading" tabindex="-1">${esc(title)}</h1><p>${esc(desc)}</p></header>`;
@@ -697,14 +694,14 @@ function bootStudio() {
     else refreshFilters();
   }
   function problemRow(p) {
-    return `<article class="problem-row"><div><div class="eyebrow">${esc(p.subject)} / ${esc(hub(p.hub).title)}</div><h3>${esc(p.title)}</h3><p>${esc(p.prompt)}</p><div class="tags"><span>${esc(p.difficulty)}</span><span>${esc(p.type)}</span>${p.sourceId?"<span>Back exam</span>":""}<span>~${p.minutes} min</span>${state.crucial.includes(p.id) ? "<span>⚑ Crucial</span>" : ""}</div></div><button onclick="openProblem('${p.id}')">Practice →</button></article>`;
+    return `<article class="problem-row"><div><div class="eyebrow">${esc(p.subject)} / ${esc(hub(p.hub).title)}</div><h3>${esc(p.title)}</h3><p>${esc(p.prompt)}</p><div class="tags"><span>${esc(p.difficulty)}</span><span>${esc(p.type)}</span>${p.paper?"<span>Final prep</span>":p.sourceId?"<span>Back exam</span>":""}<span>~${p.minutes} min</span>${state.crucial.includes(p.id) ? "<span>⚑ Crucial</span>" : ""}</div></div><button onclick="openProblem('${p.id}')">Practice →</button></article>`;
   }
   function library() {
     normalizeFilters();
     const f=state.filters,ps=filtered(),list=pool(f);
     const options=(key,values)=>["All",...new Set(values)].map(v=>`<option value="${esc(v)}" ${f[key]===v?"selected":""}>${esc(v)}</option>`).join("");
     const topics=hubs.filter(h=>f.course==="All" || h.course===f.course);
-    return `${heading("PRACTICE LIBRARY","Practice with purpose.","Browse all questions together or narrow the list. Exam question types and difficulty levels are estimates.")}${window.OrganicFinals?.panel(f.course)||""}${quickFilters()}
+    return `${heading("PRACTICE LIBRARY","Practice with purpose.","Browse all questions together or narrow the list. Exam question types and difficulty levels are estimates.")}${quickFilters()}
     <form class="filters" onsubmit="event.preventDefault();setFilter('query',this.elements.query.value)">
     ${courseFilter("refreshFilters()")}
     <label>Topic<select onchange="setFilter('hub',this.value)"><option value="All">All</option>${topics.map(h=>`<option value="${h.id}" ${f.hub===h.id?"selected":""}>${esc(h.title)}</option>`).join("")}</select></label>
@@ -715,6 +712,7 @@ function bootStudio() {
     <button>Apply search</button><button type="button" onclick="resetLibrary()">Clear filters</button></form>
     <div class="section-title"><p id="match-count" role="status">${ps.length} matching problems</p><button id="start-filtered" ${ps.length?"":"disabled"} class="primary" onclick="startFiltered()">Practice this set</button></div>
     ${["All","Physics I"].includes(f.course)&&window.PhysicsFinals?`<details class="paper-picker"><summary>Physics I · Full past papers and timed finals</summary>${PhysicsFinals.panel()}</details>`:""}
+    ${window.OrganicFinals?.panel(f.course)||""}
     <div id="library-results">${results(ps)}</div>`;
   }
   function results(ps) {
@@ -1101,7 +1099,7 @@ function bootStudio() {
     render();
   }
   function coverage() {
-    return `${heading("HONEST COVERAGE", "What is covered—and what is still missing.", "Counts include the PHYS 1100 archive. Source alignment describes the materials located, not a guarantee of current exam coverage.")}<div class="stat-grid"><div><b>${hubs.length}</b><span>Learning hubs</span></div><div><b>${hubs.reduce((n, h) => n + h.examples.length, 0)}</b><span>Worked-example views · shared problem bank</span></div><div><b>${bank.length}</b><span>Practice questions · ${bank.filter((p) => !/^q\d+$/.test(p.id)).length} new</span></div><div><b>${bank.filter((p) => /^q\d+$/.test(p.id)).length}</b><span>Active original questions retained with stable IDs</span></div></div><section class="panel"><h2>Curriculum map</h2><p>All three courses cover standard introductory topics. Public textbook supplements provide additional references. Instructor-specific exam boundaries remain unverified.</p><div class="table-scroll"><table><thead><tr><th>Course / unit / topic</th><th>Practice</th><th>Examples</th><th>Support</th></tr></thead><tbody>${hubs.map((h) => `<tr><td><small>${h.course} · ${h.unit}</small><br><button class="text-link" onclick="go('hub','${h.id}')">${h.title}</button></td><td>${h.problems.length}</td><td>${h.examples.length}</td><td>${sourceLabel(h)}</td></tr>`).join("")}</tbody></table></div></section><section class="panel"><h2>Documented gaps & next authoring work</h2>${gaps.map((g) => `<article class="gap"><span class="badge">${g.status}</span><h3>${g.course} · ${g.area}</h3><p>${g.detail}</p></article>`).join("")}</section><section class="panel"><h2>Sources and review limits</h2>${Object.values(
+    return `${heading("HONEST COVERAGE", "What is covered—and what is still missing.", "Counts include the Physics I and Organic Chemistry I exam banks. Source alignment describes the materials located, not a guarantee of current exam coverage.")}<div class="stat-grid"><div><b>${hubs.length}</b><span>Learning hubs</span></div><div><b>${hubs.reduce((n, h) => n + h.examples.length, 0)}</b><span>Worked-example views · shared problem bank</span></div><div><b>${bank.length}</b><span>Practice questions · ${bank.filter((p) => !/^q\d+$/.test(p.id)).length} new</span></div><div><b>${bank.filter((p) => /^q\d+$/.test(p.id)).length}</b><span>Active original questions retained with stable IDs</span></div></div><section class="panel"><h2>Curriculum map</h2><p>All three courses cover standard introductory topics. Public textbook supplements provide additional references. Instructor-specific exam boundaries remain unverified.</p><div class="table-scroll"><table><thead><tr><th>Course / unit / topic</th><th>Practice</th><th>Examples</th><th>Support</th></tr></thead><tbody>${hubs.map((h) => `<tr><td><small>${h.course} · ${h.unit}</small><br><button class="text-link" onclick="go('hub','${h.id}')">${h.title}</button></td><td>${h.problems.length}</td><td>${h.examples.length}</td><td>${sourceLabel(h)}</td></tr>`).join("")}</tbody></table></div></section><section class="panel"><h2>Documented gaps & next authoring work</h2>${gaps.map((g) => `<article class="gap"><span class="badge">${g.status}</span><h3>${g.course} · ${g.area}</h3><p>${g.detail}</p></article>`).join("")}</section><section class="panel"><h2>Sources and review limits</h2>${Object.values(
       Object.fromEntries(hubs.map((h) => [h.source, sources[h.source]])),
     )
       .map(
@@ -1110,7 +1108,7 @@ function bootStudio() {
       )
       .join(
         "",
-      )}<p>This public package contains authored practice and public references, without private course documents, private document links, or retired subject content. Legacy problem IDs preserve supported backup records.</p><h3>Technical care</h3><p>Friction reduces mechanical energy, not total energy. R/S labels do not determine optical-rotation signs. Reaction rate and equilibrium favorability are different questions. Online supplements are learning resources, not evidence of your upcoming exam content.</p></section><section class="panel"><h2>Feature boundaries</h2><p>Numeric grading supports fractions, scientific notation, declared compatible units and displayed tolerances. Short concept labels use accepted synonyms. Open-ended and symbolic work uses a rubric; molecular drawing tasks compare chemical structures (including stereochemistry when marked), while explanations remain self-assessed. No general symbolic algebra is claimed. Study sessions sample a fixed authored library, not an unlimited question generator.</p><p>Self-assessed responses are marked as such. Data is local, with export/import. The app makes no mastery claim and does not forecast an actual exam.</p></section>`;
+      )}<p>This public package includes authored practice, references and exam questions. Your attempts and notes stay in this browser. Legacy problem IDs preserve supported backup records.</p><h3>Technical care</h3><p>Friction reduces mechanical energy, not total energy. R/S labels do not determine optical-rotation signs. Reaction rate and equilibrium favorability are different questions. Online supplements are learning resources, not evidence of your upcoming exam content.</p></section><section class="panel"><h2>Feature boundaries</h2><p>Numeric grading supports fractions, scientific notation, declared compatible units and displayed tolerances. Short concept labels use accepted synonyms. Open-ended and symbolic work uses a rubric; molecular drawing tasks compare chemical structures (including stereochemistry when marked), while explanations remain self-assessed. No general symbolic algebra is claimed. Study sessions sample a fixed authored library, not an unlimited question generator.</p><p>Self-assessed responses are marked as such. Data is local, with export/import. The app makes no mastery claim and does not forecast an actual exam.</p></section>`;
   }
   Object.assign(window, {
     practiceRedemption,

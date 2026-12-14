@@ -53,6 +53,8 @@ for (const file of [
   "content.js",
   "physics-index.js",
   "physics-finals.js",
+  "organic-bank.js",
+  "organic-finals.js",
   "scope.js",
   "openchemlib.js",
   "molecules.js",
@@ -319,4 +321,35 @@ c.state.filters.source="Back exams";
 c.state.filters.query="velocity";
 assert(c.filtered().length>0 && c.filtered().every(p=>p.sourceId && p.hub==="kinematics" && p.type==="Graph interpretation"));
 c.resetLibrary();
-assert.equal(c.filtered().length,891);
+assert.equal(c.filtered().length,1057);
+
+c.changeCourse("Organic Chemistry I",true);
+const orgHubs=vm.runInContext('hubs.filter(h=>h.course==="Organic Chemistry I")',c);
+const organic=[...c.filtered()];
+const exam=organic.filter(p=>p.paper);
+assert.equal(organic.length,276);
+assert.equal(exam.length,166);
+assert.equal(exam.filter(p=>p.kind==="choice").length,140);
+assert.equal(new Set(organic.map(p=>p.id)).size,276);
+assert.equal(orgHubs.flatMap(h=>h.problems).length,276);
+const engine=vm.runInContext("StudyEngine",c);
+for (const h of orgHubs) {
+  c.changeCourse("Organic Chemistry I",true);
+  c.state.filters.hub=h.id;
+  const byHub=[...c.filtered()];
+  assert.deepEqual(byHub.map(p=>p.id).sort(),[...h.problems].sort());
+  assert(h.examples.every(id=>h.problems.includes(id)));
+  assert(byHub.some(p=>p.paper));
+  console.log(h.id,byHub.length,byHub.filter(p=>p.paper).length);
+  for(const p of byHub.filter(p=>p.paper)){
+    Object.assign(c.state.filters,{type:p.type,difficulty:p.difficulty,source:p.paperName,query:p.subtopic});
+    assert(c.filtered().some(q=>q.id===p.id),p.id);
+    assert(p.scan.startsWith("UklG"));
+    for (const a of p.options||[]) assert.equal(engine.grade(p,a).status,p.answer.includes(a)?"correct":"incorrect");
+  }
+}
+assert.equal(exam.filter(p=>p.paper==="orf").sort((a,b)=>a.id.localeCompare(b.id,"en",{numeric:true})).map(p=>p.answer.join("")).join(""),"BCDADACBCCBDDADBBCBCDCACABABBC");
+c.changeCourse("Organic Chemistry I",true);
+Object.assign(c.state.filters,{query:"aldol",source:"ACS Practice Test",hub:"carbonyls"});
+assert.equal(c.filtered()[0].id,"org-acs-32");
+console.log("PASS organic finals hub coverage, filtering and keyed choices");
