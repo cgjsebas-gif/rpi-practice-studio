@@ -1909,3 +1909,10 @@ h4,
 .exam-options button:is(:hover,[aria-pressed=true]){background:white;color:#12372c;border-color:#198a68}
 .exam-options button[aria-pressed=true]{box-shadow:inset 7px 0 #198a68}
 .exam-options kbd{color:#172330;background:#edf3f2}
+
+.topic-types { margin: 18px 0; }
+.topic-types h3 { margin: 0 0 10px; }
+.paper-picker { margin: 14px 0; }
+.paper-picker summary { padding: 10px 0; cursor: pointer; font-weight: 600; }
+.filters label { min-width: 0; }
+#library-results .problem-row { content-visibility: auto; contain-intrinsic-size: auto 175px; }

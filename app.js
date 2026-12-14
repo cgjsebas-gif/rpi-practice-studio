@@ -64,7 +64,11 @@ function bootStudio() {
       StudioStorage.getItem("rpi-studio-v1");
     if (raw) {
       rawRecovery = raw;
-      state = E.sanitize(JSON.parse(raw), allProblemIds, hubIds);
+      const saved=JSON.parse(raw);
+      state = E.sanitize(saved, allProblemIds, hubIds);
+      // Upgrade old filters independently of attempts, bookmarks and active sessions.
+      if(saved.filters && !("source" in Object(saved.filters)))
+        state.filters={...E.defaults().filters,course:state.filters.course};
     }
   } catch (e) {
     recoveryBlocked = true;
@@ -110,6 +114,7 @@ function bootStudio() {
     feedback = null;
     lastAttempt = null;
     if (page === "hub" && hub(id)) {
+      changeCourse(hub(id).course);
       state.visited = [id, ...state.visited.filter((x) => x !== id)].slice(
         0,
         12,
@@ -202,7 +207,7 @@ function bootStudio() {
       updateMissions(true);
     }
     state.session = {
-      ids: ids.slice(0, 100),
+      ids: ids.slice(),
       index: 0,
       responses: {},
       started: Date.now(),
@@ -499,6 +504,7 @@ function bootStudio() {
     return a;
   }
   function sourceLabel(h) {
+    if(h.problems.some(id=>id.startsWith("RPI-")))return "Studio + back exams";
     return h.source === "original"
       ? "Original practice"
       : "Online supplemental material";
@@ -549,13 +555,13 @@ function bootStudio() {
   function home() {
     let total = E.stats(state.attempts, problemIds),
       recent = state.visited.map(hub).filter(Boolean);
-    return `${heading("A connected learning workspace", "Understand it. Work it through.", "Learn the idea, make an attempt, then ask for just the help you need.")}<section class="hero"><div><span class="eyebrow">YOUR NEXT STEP</span><h2>${state.session && !state.session.completed ? "Pick up where you left off." : "Start with one good question."}</h2><p>${state.session && !state.session.completed ? `${esc(state.session.mode)} · question ${state.session.index + 1} of ${state.session.ids.length}. Your place is saved.` : "Explore a learning hub or build a focused practice session from your courses."}</p><div class="actions"><button class="primary" onclick="resume()">Continue studying →</button><button onclick="go('learn')">Explore learning hubs</button></div></div><div class="hero-art" aria-hidden="true"><span>LEARN</span><i>↓</i><span>REASON</span><i>↓</i><span>REFLECT</span></div></section><div class="stat-grid"><div><b>${total.unique}</b><span>Distinct problems attempted</span></div><div><b>${total.correct}</b><span>Correct attempts · includes self-assessment</span></div><div><b>${missedIds().length}</b><span>Problems with missed attempts</span></div><div><b>${state.visited.length}</b><span>Recently viewed hubs · not mastery</span></div></div><div class="section-title"><h2>Your courses</h2><button class="text-link" onclick="go('coverage')">See coverage & gaps →</button></div><div class="course-grid">${courses.map((c, i) => `<button class="course-card" onclick="state.filters.course='${c}';go('learn')"><span class="course-icon">${["ƒ′", "↗", "⌬", "✺", "⚗"][i]}</span><h3>${c}</h3><p>${hubs.filter((h) => h.course === c).length} hubs · ${bank.filter((p) => p.subject === c).length} questions</p><span>Open course →</span></button>`).join("")}</div>${recent.length ? `<h2>Recently viewed</h2><div class="topic-grid">${recent.slice(0, 3).map(card).join("")}</div>` : ""}<div class="notice"><strong>Practice and past exams.</strong><p>Calculus I, Physics I and Organic Chemistry I. Authored practice covers standard introductory topics, with public OpenStax references. This is not a prediction of your next exam.</p></div>`;
+    return `${heading("A connected learning workspace", "Understand it. Work it through.", "Learn the idea, make an attempt, then ask for just the help you need.")}<section class="hero"><div><span class="eyebrow">YOUR NEXT STEP</span><h2>${state.session && !state.session.completed ? "Pick up where you left off." : "Start with one good question."}</h2><p>${state.session && !state.session.completed ? `${esc(state.session.mode)} · question ${state.session.index + 1} of ${state.session.ids.length}. Your place is saved.` : "Explore a learning hub or build a focused practice session from your courses."}</p><div class="actions"><button class="primary" onclick="resume()">Continue studying →</button><button onclick="go('learn')">Explore learning hubs</button></div></div><div class="hero-art" aria-hidden="true"><span>LEARN</span><i>↓</i><span>REASON</span><i>↓</i><span>REFLECT</span></div></section><div class="stat-grid"><div><b>${total.unique}</b><span>Distinct problems attempted</span></div><div><b>${total.correct}</b><span>Correct attempts · includes self-assessment</span></div><div><b>${missedIds().length}</b><span>Problems with missed attempts</span></div><div><b>${state.visited.length}</b><span>Recently viewed hubs · not mastery</span></div></div><div class="section-title"><h2>Your courses</h2><button class="text-link" onclick="go('coverage')">See coverage & gaps →</button></div><div class="course-grid">${courses.map((c, i) => `<button class="course-card" onclick="changeCourse('${c}',true);go('learn')"><span class="course-icon">${["ƒ′", "↗", "⌬", "✺", "⚗"][i]}</span><h3>${c}</h3><p>${hubs.filter((h) => h.course === c).length} hubs · ${bank.filter((p) => p.subject === c).length} questions</p><span>Open course →</span></button>`).join("")}</div>${recent.length ? `<h2>Recently viewed</h2><div class="topic-grid">${recent.slice(0, 3).map(card).join("")}</div>` : ""}<div class="notice"><strong>Practice and past exams.</strong><p>Calculus I, Physics I and Organic Chemistry I. Authored practice covers standard introductory topics, with public OpenStax references. This is not a prediction of your next exam.</p></div>`;
   }
   function courseFilter(fn) {
-    return `<label>Course<select onchange="state.filters.course=this.value;${fn}"><option>All</option>${courses.map((c) => `<option ${state.filters.course === c ? "selected" : ""}>${c}</option>`).join("")}</select></label>`;
+    return `<label>Course<select onchange="changeCourse(this.value);${fn}"><option>All</option>${courses.map((c) => `<option ${state.filters.course === c ? "selected" : ""}>${c}</option>`).join("")}</select></label>`;
   }
   function learn() {
-    return `${heading("COURSE → UNIT → TOPIC", "Find the concept you need.", "Each hub connects explanations, examples, practice and review.")}<div class="filters">${courseFilter("persist();render()")}</div>${courses
+    return `${heading("COURSE → UNIT → TOPIC", "Find the concept you need.", "Each hub connects explanations, examples, practice and review.")}<div class="filters">${courseFilter("refreshFilters()")}</div>${courses
       .filter(
         (c) => state.filters.course === "All" || state.filters.course === c,
       )
@@ -572,7 +578,7 @@ function bootStudio() {
     let h = hub(id);
     if (!h)
       return `<p>Topic not found.</p><button onclick="go('learn')">Return to directory</button>`;
-    return `<div class="breadcrumbs"><button onclick="go('learn')">Courses</button><span>/ ${esc(h.course)} / ${esc(h.unit)}</span></div>${heading(sourceLabel(h), h.title, h.overview)}<div class="actions no-print"><button class="primary" onclick="start(hub('${id}').problems,'Topic practice')">Practice this topic →</button>${state.session && !state.session.completed ? '<button onclick="resume()">Return to active question</button>' : ""}<button onclick="toggle('topicBookmarks','${id}')" aria-pressed="${state.topicBookmarks.includes(id)}">${state.topicBookmarks.includes(id) ? "★ Bookmarked" : "☆ Bookmark explanation"}</button><button onclick="window.print()">Print review sheet</button></div><div class="hub-layout"><article><section class="panel"><h2>The quick rundown</h2><p>${esc(h.overview)}</p><h3>What you’ll learn</h3><ul>${h.objectives.map((x) => `<li>${esc(x)}</li>`).join("")}</ul><details open><summary>Understand the reasoning</summary><p>${esc(h.detail)}</p></details><h3>Mathematical / conceptual reference</h3><div class="equation" tabindex="0">${esc(h.equation)}</div><p>${esc(h.variables)}</p><h4>Assumptions & limits</h4><p>${esc(h.assumptions)}</p><h4>Engineering / study connection</h4><p>${esc(h.application)}</p>${sourceInfo(h)}</section>${interactive(h)}<section class="panel"><h2>Worked examples</h2><p class="muted">Study the setup first. Each final walkthrough opens only when you ask.</p>${h.examples.map((id, i) => example(problem(id), i)).join("")}</section><section class="panel"><h2>Review & readiness</h2><h3>Common mistakes</h3><ul>${h.mistakes.map((s) => `<li>${esc(s)}</li>`).join("")}</ul><h3>Conceptual self-check</h3><p>Explain: ${esc(h.objectives[0].toLowerCase())}. What assumption would make your method stop applying?</p><h3>Readiness checklist</h3><p class="small muted">Your own check-in, not an automatic mastery rating.</p>${h.objectives.map((s, i) => `<label class="check"><input type="checkbox" ${(state.checks[id] || [])[i] ? "checked" : ""} onchange="state.checks['${id}']??=[];state.checks['${id}'][${i}]=this.checked;persist()">I can ${esc(s.toLowerCase())} without looking.</label>`).join("")}<div class="actions"><button class="primary" onclick="start(hub('${id}').problems,'Topic practice')">Test my understanding</button></div></section></article><aside><section class="panel"><h3>Build on what you know</h3>${h.prereqs.length ? h.prereqs.map((x) => `<button class="list-link" onclick="go('hub','${x}')">${esc(hub(x)?.title || x)} →</button>`).join("") : "<p>No earlier hub required. Basic algebra or careful reading is enough to start.</p>"}<h3>Connect what comes next</h3>${h.next.length ? h.next.map((x) => `<button class="list-link" onclick="go('hub','${x}')">${esc(hub(x).title)} →</button>`).join("") : "<p>Try mixed review to connect this topic with others.</p>"}</section><section class="panel"><h3>Vocabulary</h3>${h.terms
+    return `<div class="breadcrumbs"><button onclick="go('learn')">Courses</button><span>/ ${esc(h.course)} / ${esc(h.unit)}</span></div>${heading(sourceLabel(h), h.title, h.overview)}<div class="actions no-print"><button class="primary" onclick="startTopic('${id}')">Practice this topic (${h.problems.length}) →</button><button onclick="browseTopic('${id}')">Browse by type</button>${state.session && !state.session.completed ? '<button onclick="resume()">Return to active question</button>' : ""}<button onclick="toggle('topicBookmarks','${id}')" aria-pressed="${state.topicBookmarks.includes(id)}">${state.topicBookmarks.includes(id) ? "★ Bookmarked" : "☆ Bookmark explanation"}</button><button onclick="window.print()">Print review sheet</button></div>${topicTypes(h)}<div class="hub-layout"><article><section class="panel"><h2>The quick rundown</h2><p>${esc(h.overview)}</p><h3>What you’ll learn</h3><ul>${h.objectives.map((x) => `<li>${esc(x)}</li>`).join("")}</ul><details open><summary>Understand the reasoning</summary><p>${esc(h.detail)}</p></details><h3>Mathematical / conceptual reference</h3><div class="equation" tabindex="0">${esc(h.equation)}</div><p>${esc(h.variables)}</p><h4>Assumptions & limits</h4><p>${esc(h.assumptions)}</p><h4>Engineering / study connection</h4><p>${esc(h.application)}</p>${sourceInfo(h)}</section>${interactive(h)}<section class="panel"><h2>Worked examples</h2><p class="muted">Study the setup first. Each final walkthrough opens only when you ask.</p>${h.examples.map((id, i) => example(problem(id), i)).join("")}</section><section class="panel"><h2>Review & readiness</h2><h3>Common mistakes</h3><ul>${h.mistakes.map((s) => `<li>${esc(s)}</li>`).join("")}</ul><h3>Conceptual self-check</h3><p>Explain: ${esc(h.objectives[0].toLowerCase())}. What assumption would make your method stop applying?</p><h3>Readiness checklist</h3><p class="small muted">Your own check-in, not an automatic mastery rating.</p>${h.objectives.map((s, i) => `<label class="check"><input type="checkbox" ${(state.checks[id] || [])[i] ? "checked" : ""} onchange="state.checks['${id}']??=[];state.checks['${id}'][${i}]=this.checked;persist()">I can ${esc(s.toLowerCase())} without looking.</label>`).join("")}<div class="actions"><button class="primary" onclick="startTopic('${id}')">Test my understanding</button></div></section></article><aside><section class="panel"><h3>Build on what you know</h3>${h.prereqs.length ? h.prereqs.map((x) => `<button class="list-link" onclick="go('hub','${x}')">${esc(hub(x)?.title || x)} →</button>`).join("") : "<p>No earlier hub required. Basic algebra or careful reading is enough to start.</p>"}<h3>Connect what comes next</h3>${h.next.length ? h.next.map((x) => `<button class="list-link" onclick="go('hub','${x}')">${esc(hub(x).title)} →</button>`).join("") : "<p>Try mixed review to connect this topic with others.</p>"}</section><section class="panel"><h3>Vocabulary</h3>${h.terms
       .map((t) => {
         let [a, ...b] = t.split(":");
         return `<p><strong>${esc(a)}</strong><br>${esc(b.join(":"))}</p>`;
@@ -617,40 +623,104 @@ function bootStudio() {
           : `t = ${v.toFixed(1)} s → m = ${y.toFixed(1)} kg`;
     $("model-bar").style.width = (100 * y) / (type === "energy" ? 9 : 50) + "%";
   }
+  function changeCourse(course, reset=false) {
+    if(reset || course!==state.filters.course) state.filters={...E.defaults().filters,course};
+  }
+  function resetLibrary() {
+    state.filters=E.defaults().filters;
+    refreshFilters();
+  }
+  function startTopic(id) {
+    start(hub(id).problems,"Topic practice");
+  }
+  function browseTopic(id,type="All") {
+    state.filters={...E.defaults().filters,course:hub(id).course,hub:id,type};
+    go("library");
+  }
+  function topicTypes(h) {
+    const groups=new Map();
+    for(const id of h.problems){
+      const p=problem(id);
+      groups.set(p.type,(groups.get(p.type)||0)+1);
+    }
+    return `<section class="panel topic-types"><h3>Practice by question type</h3><div class="actions">${[...groups].sort(([a],[b])=>a.localeCompare(b)).map(([type,count])=>`<button onclick="browseTopic('${h.id}',this.dataset.type)" data-type="${esc(type)}">${esc(type)} · ${count}</button>`).join("")}</div></section>`;
+  }
+  function refreshFilters() {
+    normalizeFilters();
+    syncRoute(true);
+    persist();
+    render();
+  }
+  function setFilter(key,value) {
+    const f=state.filters;
+    f[key]=value;
+    if(key==="hub" || key==="source"){
+      if(key==="hub") f.source="All";
+      f.query="";
+      f.quick="All";
+    }
+    refreshFilters();
+  }
+  function matchesCourse(p,f) {
+    return (f.course==="All" || p.subject===f.course) && (f.hub==="All" || p.hub===f.hub);
+  }
+  function pool(f) {
+    return bank.filter(p=>matchesCourse(p,f) && (f.source==="All" || (p.sourceId?"Back exams":"Studio")===f.source));
+  }
+  function normalizeFilters() {
+    const f=state.filters;
+    if(f.hub!=="All" && (!hub(f.hub) || (f.course!=="All" && hub(f.hub).course!==f.course))) f.hub="All";
+    if(f.type==="PHYS 1100 back exam"){ f.source="Back exams"; f.type="All"; }
+    if(!pool(f).length)f.source="All";
+    if(!["All","Unseen","Flagged","Needs Review"].includes(f.quick)) f.quick="All";
+    const list=pool(f);
+    if(!list.some(p=>p.difficulty===f.difficulty))f.difficulty="All";
+    if(!list.some(p=>(f.difficulty==="All" || p.difficulty===f.difficulty) && p.type===f.type))f.type="All";
+  }
   function filtered() {
-    let f = state.filters,
-      q = f.query.toLowerCase();
-    return bank.filter(
-      (p) =>
-        quickMatch(p) &&
-        (f.course === "All" || p.subject === f.course) &&
-        (f.hub === "All" || p.hub === f.hub) &&
-        (f.difficulty === "All" || p.difficulty === f.difficulty) &&
-        (f.type === "All" || p.type === f.type) &&
-        (!q ||
-          [p.title, p.prompt, p.topic, p.subject, p.subtopic]
-            .join(" ")
-            .toLowerCase()
-            .includes(q)),
-    );
+    const f=state.filters, terms=f.query.trim().toLowerCase().split(/\s+/);
+    return pool(f).filter(p=>quickMatch(p) &&
+      (f.difficulty==="All" || p.difficulty===f.difficulty) &&
+      (f.type==="All" || p.type===f.type) &&
+      terms.every(t=>[p.title,p.prompt,p.topic,p.subject,p.subtopic,p.keywords,p.id,p.type,hub(p.hub)?.title].join(" ").toLowerCase().includes(t)))
+      .sort((a,b)=>a.subject.localeCompare(b.subject)||a.hub.localeCompare(b.hub)||a.type.localeCompare(b.type));
+  }
+  function startFiltered(){
+    const query=document.getElementById("library-query");
+    if(query)state.filters.query=query.value;
+    const ids=filtered().map(p=>p.id);
+    if(ids.length)start(ids,"Filtered practice");
+    else refreshFilters();
   }
   function problemRow(p) {
-    return `<article class="problem-row"><div><div class="eyebrow">${esc(p.subject)} / ${esc(hub(p.hub).title)}</div><h3>${esc(p.title)}</h3><p>${esc(p.prompt)}</p><div class="tags"><span>${esc(p.difficulty)}</span><span>${esc(p.type)}</span><span>~${p.minutes} min</span>${state.crucial.includes(p.id) ? "<span>⚑ Crucial</span>" : ""}</div></div><button onclick="openProblem('${p.id}')">Practice →</button></article>`;
+    return `<article class="problem-row"><div><div class="eyebrow">${esc(p.subject)} / ${esc(hub(p.hub).title)}</div><h3>${esc(p.title)}</h3><p>${esc(p.prompt)}</p><div class="tags"><span>${esc(p.difficulty)}</span><span>${esc(p.type)}</span>${p.sourceId?"<span>Back exam</span>":""}<span>~${p.minutes} min</span>${state.crucial.includes(p.id) ? "<span>⚑ Crucial</span>" : ""}</div></div><button onclick="openProblem('${p.id}')">Practice →</button></article>`;
   }
   function library() {
-    let ps = filtered();
-    return `${heading("ONE SHARED QUESTION BANK", "Practice with purpose.", "Filter by course, topic, difficulty and question type. Includes the PHYS 1100 exam archive.")}${["All","Physics I"].includes(state.filters.course) ? window.PhysicsFinals?.panel() || "" : ""}${quickFilters()}<form class="filters" onsubmit="event.preventDefault();state.filters.query=this.elements.query.value;persist();render()">${courseFilter("state.filters.hub='All';persist();render()")}<label>Topic<select onchange="state.filters.hub=this.value;persist();render()"><option value="All">All</option>${hubs
-      .filter(
-        (h) =>
-          state.filters.course === "All" || h.course === state.filters.course,
-      )
-      .map(
-        (h) =>
-          `<option value="${h.id}" ${state.filters.hub === h.id ? "selected" : ""}>${esc(h.title)}</option>`,
-      )
-      .join(
-        "",
-      )}</select></label><label>Difficulty<select onchange="state.filters.difficulty=this.value;persist();render()">${["All", "Foundation", "Core", "Integration"].map((s) => `<option ${state.filters.difficulty === s ? "selected" : ""}>${s}</option>`).join("")}</select></label><label>Type<select onchange="state.filters.type=this.value;persist();render()">${["All", ...new Set(bank.map((p) => p.type))].map((s) => `<option ${state.filters.type === s ? "selected" : ""}>${s}</option>`).join("")}</select></label><label>Contains<input name="query" value="${esc(state.filters.query)}" type="search"></label><button>Apply search</button><button type="button" onclick="state.filters=E.defaults().filters;persist();render()">Clear filters</button></form><div class="section-title"><p>${ps.length} matching problems</p><button ${!ps.length ? "disabled" : ""} class="primary" onclick="start(filtered().map(p=>p.id),'Filtered practice')">Practice this set</button></div>${ps.length ? ps.map(problemRow).join("") : empty("No matching problems.", "Clear a filter or try a broader search.", "Clear filters", "state.filters=E.defaults().filters;persist();render()")}`;
+    normalizeFilters();
+    const f=state.filters,ps=filtered(),list=pool(f);
+    const options=(key,values)=>["All",...new Set(values)].map(v=>`<option value="${esc(v)}" ${f[key]===v?"selected":""}>${esc(v)}</option>`).join("");
+    const topics=hubs.filter(h=>f.course==="All" || h.course===f.course);
+    return `${heading("PRACTICE LIBRARY","Practice with purpose.","Browse all questions together or narrow the list. Exam question types and difficulty levels are estimates.")}${quickFilters()}
+    <form class="filters" onsubmit="event.preventDefault();setFilter('query',this.elements.query.value)">
+    ${courseFilter("refreshFilters()")}
+    <label>Topic<select onchange="setFilter('hub',this.value)"><option value="All">All</option>${topics.map(h=>`<option value="${h.id}" ${f.hub===h.id?"selected":""}>${esc(h.title)}</option>`).join("")}</select></label>
+    <label>Source<select onchange="setFilter('source',this.value)">${options("source",bank.filter(p=>matchesCourse(p,f)).map(p=>p.sourceId?"Back exams":"Studio"))}</select></label>
+    <label>Difficulty<select onchange="setFilter('difficulty',this.value)">${options("difficulty",["Foundation","Core","Integration"].filter(d=>list.some(p=>p.difficulty===d)))}</select></label>
+    <label>Type<select onchange="setFilter('type',this.value)">${options("type",list.filter(p=>f.difficulty==="All"||p.difficulty===f.difficulty).map(p=>p.type).sort())}</select></label>
+    <label>Contains<input id="library-query" name="query" value="${esc(f.query)}" type="search" oninput="state.filters.query=this.value;updateResults()"></label>
+    <button>Apply search</button><button type="button" onclick="resetLibrary()">Clear filters</button></form>
+    <div class="section-title"><p id="match-count" role="status">${ps.length} matching problems</p><button id="start-filtered" ${ps.length?"":"disabled"} class="primary" onclick="startFiltered()">Practice this set</button></div>
+    ${["All","Physics I"].includes(f.course)&&window.PhysicsFinals?`<details class="paper-picker"><summary>Physics I · Full past papers and timed finals</summary>${PhysicsFinals.panel()}</details>`:""}
+    <div id="library-results">${results(ps)}</div>`;
+  }
+  function results(ps) {
+    return ps.length ? ps.map(problemRow).join("") : empty("No matching problems.","Try a different search, status or filter.","Show all questions","resetLibrary()");
+  }
+  function updateResults(){
+    const ps=filtered();
+    $("match-count").textContent=ps.length+" matching problems";
+    $("start-filtered").disabled=!ps.length;
+    $("library-results").innerHTML=results(ps);
   }
   function empty(title, text, label, action) {
     return `<div class="empty panel"><h2>${title}</h2><p>${text}</p>${label ? `<button onclick="${action}">${label}</button>` : ""}</div>`;
@@ -1088,7 +1158,7 @@ function bootStudio() {
     checkNote,
     interactive,
     updateModel,
-    filtered,
+    filtered, changeCourse, setFilter, refreshFilters, resetLibrary, startFiltered, startTopic, browseTopic, updateResults,
     problemRow,
     library,
     empty,
@@ -1227,6 +1297,8 @@ function bootStudio() {
   }
   function routeForState() {
     const r = { ...state.route };
+    if(["library","learn","mistakes"].includes(r.page)){delete r.course;delete r.id;}
+    if(r.page==="library" && state.filters.hub!=="All")r.id=state.filters.hub;
     if (r.page === "hub") {
       r.course = StudioRouter.slug(hub(r.id)?.course);
       r.mode = "learn";
@@ -1269,8 +1341,9 @@ function bootStudio() {
       return;
     }
     state.route = r;
-    if (r.course) state.filters.course = StudioRouter.courses[r.course];
-    if (r.id) state.filters.hub = r.id;
+    if (r.course) changeCourse(StudioRouter.courses[r.course]);
+    if (r.page==="library" && r.course && !r.question && (r.id||"All")!==state.filters.hub)
+      state.filters={...E.defaults().filters,course:state.filters.course,hub:r.id||"All"};
     if (r.query !== undefined) searchQuery = r.query;
     if (question) {
       state.current = question.id;

@@ -1,3 +1,8 @@
+// Build topic membership once all course and exam banks have loaded.
+for (const h of hubs) {
+  h.problems = bank.filter(p => p.hub === h.id && p.subject === h.course).map(p => p.id);
+}
+
 /* Opaque legacy IDs preserve backup records, without retired educational content. */
 const archivedBank = Array.from({ length: 6 }, (_, i) => ({
   id: "q" + (26 + i),

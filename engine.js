@@ -205,6 +205,7 @@ const StudyEngine = (() => {
         type: "All",
         query: "",
         quick: "All",
+        source: "All",
       },
       current: "q0",
       session: null,
@@ -324,7 +325,7 @@ const StudyEngine = (() => {
       typeof z === "object" &&
       Array.isArray(z.ids) &&
       z.ids.length &&
-      z.ids.length <= 100 &&
+      z.ids.length <= Math.max(100, ids.size) &&
       z.ids.every((id) => ids.has(id))
     ) {
       s.session = {

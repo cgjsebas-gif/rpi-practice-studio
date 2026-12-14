@@ -51,6 +51,8 @@ for (const file of [
   "questions.js",
   "mechanism-questions.js",
   "content.js",
+  "physics-index.js",
+  "physics-finals.js",
   "scope.js",
   "openchemlib.js",
   "molecules.js",
@@ -298,3 +300,23 @@ assert.equal(c.state.session.responses[0].status, "correct");
 console.log(
   "PASS multi-step mechanism exam validation, locking and end-of-exam grading",
 );
+
+const physicsHubs=vm.runInContext('hubs.filter(h=>h.course==="Physics I")',c);
+const membership=physicsHubs.flatMap(h=>h.problems);
+assert.equal(membership.length,701);
+assert.equal(new Set(membership).size,701);
+c.changeCourse("Organic Chemistry I",true);
+c.state.filters.type="Electron-flow drawing";
+c.changeCourse("Physics I");
+assert.equal(c.filtered().length,701);
+for(const h of physicsHubs){
+  c.state.filters.hub=h.id;
+  assert.deepEqual([...c.filtered()].map(p=>p.id).sort(),[...h.problems].sort());
+}
+c.state.filters.hub="kinematics";
+c.state.filters.type="Graph interpretation";
+c.state.filters.source="Back exams";
+c.state.filters.query="velocity";
+assert(c.filtered().length>0 && c.filtered().every(p=>p.sourceId && p.hub==="kinematics" && p.type==="Graph interpretation"));
+c.resetLibrary();
+assert.equal(c.filtered().length,891);

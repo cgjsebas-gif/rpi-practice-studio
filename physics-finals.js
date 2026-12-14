@@ -22,15 +22,15 @@ window.PhysicsFinals = (() => {
     "Relate speed, wavelength and frequency using v = fλ. Mark nodes and boundaries.",
     "Identify the medium and relative motion. For interference, compare path difference with wavelength."
   ];
-  const entries = rows.map(([id,n,count,key,dup]) => {
-    const sourceId=id.slice(4,id.lastIndexOf("-Q")), topic=topics[n][0];
-    return {id,sourceId,n,dup:dup||id,subject:"Physics I",topic,subtopic:topic,hub:hubs[n],
+  const entries = rows.map(([id,n,count,key,dup,type,difficulty,keywords,measurement]) => {
+    const sourceId=id.slice(4,id.lastIndexOf("-Q")), topic=n===0?(measurement?"Units, precision and significant figures":"Vectors and components"):topics[n][0];
+    return {id,sourceId,n,dup:dup||id,subject:"Physics I",topic,subtopic:topic,hub:measurement?"measurement":hubs[n],
       title:sources[sourceId]+" · Q"+id.split("-Q")[1],prompt:topic,
-      type:"PHYS 1100 back exam",difficulty:"Core",minutes:4,kind:"choice",units:"",
+      type,difficulty,keywords,minutes:4,kind:"choice",units:"",
       options:Array.from("ABCDE".slice(0,count)),answer:[key.toUpperCase()],
       source:"RPI Physics I · "+sources[sourceId]+" via jmdwest-ctrl",objective:topic,
       clarify:"Choose one listed answer. Use any shared figure or instructions above the question.",
-      setup:setups[n],calculate:"Check the sign, dimensions and limiting cases before comparing choices.",
+      setup:measurement?"Track units and precision. For sums check decimal places, for products check significant figures.":setups[n],calculate:"Check the sign, dimensions and limiting cases before comparing choices.",
       rubric:["Identify the relevant physical principle","Explain why your chosen option follows"],
       hint:"Loading hint…",solution:"Loading explanation…"};
   });
