@@ -115,6 +115,11 @@ const StudyEngine = (() => {
       .replace(/[.,;:]$/, "")
       .replace(/\s+/g, " ");
   function grade(p, raw, unit) {
+    if(p.sourceId){
+      const letter=String(raw??"").trim().toUpperCase();
+      if(!p.options.includes(letter)) return {status:"invalid",message:"Select one of the listed choices."};
+      return letter===p.answer[0]?{status:"correct",message:"Your choice matches the exam key."}:{status:"incorrect",message:"Try again or request a hint. The answer is still hidden."};
+    }
     if (p.kind === "mechanism")
       return typeof MechanismStudio !== "undefined"
         ? MechanismStudio.grade(p, raw)

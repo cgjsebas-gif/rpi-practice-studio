@@ -1899,3 +1899,13 @@ h4,
 }
 
 .skill-satellite-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}.skill-satellites{margin-top:30px}.skill-satellite-grid svg{display:block;margin:auto;animation:satellite-float 7s ease-in-out infinite}.skill-item{margin:12px 0}.skill-item input[type=url],.skill-item textarea{width:100%}@keyframes satellite-float{50%{transform:translateY(-8px) rotate(5deg)}}@media(prefers-reduced-motion:reduce){.skill-satellite-grid svg{animation:none}}
+.final-bank{margin:1rem 0;border-left:4px solid var(--accent);overflow-wrap:anywhere}
+.final-bank select{width:100%;max-width:38rem;display:block;margin:.5rem 0}
+.exam-sheet,.exam-options button{background:#fff;color:#172330;overflow:auto;text-align:left;padding:12px;border-radius:10px}
+.exam-sheet img,.exam-options img{display:block;max-width:100%;height:auto}
+.exam-options{display:grid;gap:8px;margin:12px 0;grid-template-columns:minmax(0,1fr)}
+.exam-options button{display:flex;align-items:center;gap:9px;width:100%;border:3px solid transparent;font-weight:500}
+.exam-options button img{max-width:calc(100% - 62px)}
+.exam-options button:is(:hover,[aria-pressed=true]){background:white;color:#12372c;border-color:#198a68}
+.exam-options button[aria-pressed=true]{box-shadow:inset 7px 0 #198a68}
+.exam-options kbd{color:#172330;background:#edf3f2}
