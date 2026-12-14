@@ -1,9 +1,13 @@
 "use strict";
+function launchStudio(){
 try {
   bootStudio();
 } catch (error) {
   studioFailure(error);
 }
+}
+if(window.OrganicFinals) window.OrganicFinals.restore().finally(launchStudio);
+else launchStudio();
 function studioFailure(error) {
   console.error("Study view failed", error);
   const root = document.getElementById("app");
@@ -42,7 +46,7 @@ function bootStudio() {
       );
   const E = StudyEngine,
     problemIds = bank.map((p) => p.id),
-    allProblemIds = [...bank, ...archivedBank].map((p) => p.id),
+    allProblemIds = [...new Set([...problemIds,...archivedBank.map(p=>p.id),...(window.OrganicFinals?.ids||[])])],
     hubIds = [...hubs, ...archivedHubs].map((h) => h.id),
     courses = [...new Set(hubs.map((h) => h.course))];
   let recoveryBlocked = false;
@@ -567,7 +571,7 @@ function bootStudio() {
       )
       .map(
         (c) =>
-          `<section><h2>${c}</h2><div class="topic-grid">${hubs
+          `<section><h2>${c}</h2>${window.OrganicFinals?.panel(c)||""}<div class="topic-grid">${hubs
             .filter((h) => h.course === c)
             .map(card)
             .join("")}</div></section>`,
@@ -665,7 +669,7 @@ function bootStudio() {
     return (f.course==="All" || p.subject===f.course) && (f.hub==="All" || p.hub===f.hub);
   }
   function pool(f) {
-    return bank.filter(p=>matchesCourse(p,f) && (f.source==="All" || (p.sourceId?"Back exams":"Studio")===f.source));
+    return bank.filter(p=>matchesCourse(p,f) && (f.source==="All" || (p.paperName || (p.sourceId?"Back exams":"Studio"))===f.source));
   }
   function normalizeFilters() {
     const f=state.filters;
@@ -700,11 +704,11 @@ function bootStudio() {
     const f=state.filters,ps=filtered(),list=pool(f);
     const options=(key,values)=>["All",...new Set(values)].map(v=>`<option value="${esc(v)}" ${f[key]===v?"selected":""}>${esc(v)}</option>`).join("");
     const topics=hubs.filter(h=>f.course==="All" || h.course===f.course);
-    return `${heading("PRACTICE LIBRARY","Practice with purpose.","Browse all questions together or narrow the list. Exam question types and difficulty levels are estimates.")}${quickFilters()}
+    return `${heading("PRACTICE LIBRARY","Practice with purpose.","Browse all questions together or narrow the list. Exam question types and difficulty levels are estimates.")}${window.OrganicFinals?.panel(f.course)||""}${quickFilters()}
     <form class="filters" onsubmit="event.preventDefault();setFilter('query',this.elements.query.value)">
     ${courseFilter("refreshFilters()")}
     <label>Topic<select onchange="setFilter('hub',this.value)"><option value="All">All</option>${topics.map(h=>`<option value="${h.id}" ${f.hub===h.id?"selected":""}>${esc(h.title)}</option>`).join("")}</select></label>
-    <label>Source<select onchange="setFilter('source',this.value)">${options("source",bank.filter(p=>matchesCourse(p,f)).map(p=>p.sourceId?"Back exams":"Studio"))}</select></label>
+    <label>Source<select onchange="setFilter('source',this.value)">${options("source",bank.filter(p=>matchesCourse(p,f)).map(p=>p.paperName || (p.sourceId?"Back exams":"Studio")))}</select></label>
     <label>Difficulty<select onchange="setFilter('difficulty',this.value)">${options("difficulty",["Foundation","Core","Integration"].filter(d=>list.some(p=>p.difficulty===d)))}</select></label>
     <label>Type<select onchange="setFilter('type',this.value)">${options("type",list.filter(p=>f.difficulty==="All"||p.difficulty===f.difficulty).map(p=>p.type).sort())}</select></label>
     <label>Contains<input id="library-query" name="query" value="${esc(f.query)}" type="search" oninput="state.filters.query=this.value;updateResults()"></label>
@@ -767,7 +771,7 @@ function bootStudio() {
       ["calculate", "Calculation guidance", "Work through the process"],
       [
         "solution",
-        "Full worked solution",
+        p.paper ? "Show answer key" : "Full worked solution",
         "Explicitly reveal the final answer",
       ],
     ]
@@ -777,7 +781,7 @@ function bootStudio() {
       )
       .join(
         "",
-      )}${!attempted && !isExam() ? '<p class="small muted">Submit your own attempt to unlock the full solution.</p>' : ""}${help ? `<div class="help-content ${help === "solution" ? "solution" : ""}" role="status"><h3>${help === "solution" ? "Worked solution" : "Guidance"}</h3><p class="preline">${esc(p[help])}</p>${help === "solution" ? (window.MoleculeStudio?.solutions(p) || "") + (window.MechanismStudio?.solutions(p) || "") : ""}${help === "solution" ? `<p class="small">${esc(checkNote(p))}</p>` : ""}</div>` : ""}</section><section class="panel"><h3>Useful reminders</h3><p>${isExam() ? "Submit your own reasoning. You can revisit locked responses, but cannot edit them." : esc(h.mistakes[0]) + " is a common pitfall in this topic."}</p><button class="list-link" ${isExam() ? "disabled" : ""} onclick="go('reference')">Equations & unit converter →</button><p class="small muted">Responses, drafts and session position save locally. Leaving this page does not reveal or discard an answer.</p></section></aside></div>`;
+      )}${!attempted && !isExam() ? '<p class="small muted">Submit your own attempt to unlock the full solution.</p>' : ""}${help ? `<div class="help-content ${help === "solution" ? "solution" : ""}" role="status"><h3>${help === "solution" ? (p.paper ? "Answer key" : "Worked solution") : "Guidance"}</h3><p class="preline">${esc(p[help])}</p>${help === "solution" ? (window.MoleculeStudio?.solutions(p) || "") + (window.MechanismStudio?.solutions(p) || "") + (p.paper ? OrganicFinals.visual(p,true) : "") : ""}${help === "solution" ? `<p class="small">${esc(checkNote(p))}</p>` : ""}</div>` : ""}</section><section class="panel"><h3>Useful reminders</h3><p>${isExam() ? "Submit your own reasoning. You can revisit locked responses, but cannot edit them." : esc(h.mistakes[0]) + " is a common pitfall in this topic."}</p><button class="list-link" ${isExam() ? "disabled" : ""} onclick="go('reference')">Equations & unit converter →</button><p class="small muted">Responses, drafts and session position save locally. Leaving this page does not reveal or discard an answer.</p></section></aside></div>`;
   }
   function checkWork() {
     let n = Object.values(workChecks).filter(Boolean).length;
@@ -895,7 +899,7 @@ function bootStudio() {
     const option = current().options?.[index];
     if (option !== undefined) {
       setDraft("answer", String(option.value ?? option));
-      if(current().sourceId){
+      if(current().sourceId || current().paper){
         $("answer").value=String(option);
         document.querySelectorAll("[data-answer-option]").forEach((el,i)=>el.setAttribute("aria-pressed",String(i===index)));
         return;
@@ -1288,6 +1292,7 @@ function bootStudio() {
 
   function safeVisual(p) {
     try {
+      if(p.paper) return OrganicFinals.visual(p);
       if(p.sourceId) return PhysicsFinals.visual(p);
       return visual(p);
     } catch (error) {
