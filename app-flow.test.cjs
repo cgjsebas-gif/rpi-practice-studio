@@ -55,6 +55,7 @@ for (const file of [
   "physics-finals.js",
   "organic-bank.js",
   "organic-finals.js",
+  "calculus-finals.js",
   "scope.js",
   "openchemlib.js",
   "molecules.js",
@@ -321,7 +322,7 @@ c.state.filters.source="Back exams";
 c.state.filters.query="velocity";
 assert(c.filtered().length>0 && c.filtered().every(p=>p.sourceId && p.hub==="kinematics" && p.type==="Graph interpretation"));
 c.resetLibrary();
-assert.equal(c.filtered().length,1057);
+assert.equal(c.filtered().length,1132);
 
 c.changeCourse("Organic Chemistry I",true);
 const orgHubs=vm.runInContext('hubs.filter(h=>h.course==="Organic Chemistry I")',c);
@@ -353,3 +354,59 @@ c.changeCourse("Organic Chemistry I",true);
 Object.assign(c.state.filters,{query:"aldol",source:"ACS Practice Test",hub:"carbonyls"});
 assert.equal(c.filtered()[0].id,"org-acs-32");
 console.log("PASS organic finals hub coverage, filtering and keyed choices");
+c.changeCourse("Calculus I",true);
+const calcHubs=vm.runInContext('hubs.filter(h=>h.course==="Calculus I")',c);
+const calc=[...c.filtered()];
+assert.equal(calc.length,155);
+assert.deepEqual(calc.map(p=>p.id).sort(),Array.from(calcHubs.flatMap(h=>h.problems)).sort());
+c.browseFinals();
+const finals=[...c.filtered()];
+assert.equal(finals.length,75);
+assert.equal(new Set(finals.map(p=>p.id)).size,75);
+for(const h of calcHubs){
+  c.state.filters.hub=h.id;
+  assert.deepEqual([...c.filtered()].map(p=>p.id).sort(),finals.filter(p=>p.hub===h.id).map(p=>p.id).sort());
+}
+for(const form of ["A","B","C"]){
+  const paper=finals.filter(p=>p.calcForm===form);
+  assert.equal(paper.length,25);
+  assert.equal(paper.filter(p=>["derivatives","integration","ftc"].includes(p.hub)).length,17);
+  assert.equal(paper.filter(p=>c.CalculusFinals.visual(p).includes("<svg")).length,2);
+  for(const p of paper){
+    assert(!/related rates|implicit differentiation|riemann|volume|washer|shell|average value|optimiz|limit definition/i.test(p.prompt));
+    assert(p.solution && p.setup && p.hint && p.clarify && p.calculate);
+    if(p.kind==="number"){
+      assert.equal(engine.grade(p,p.value,"").status,"correct");
+      assert.equal(engine.grade(p,p.value+1,"").status,"incorrect");
+    }
+    if(p.hub==="lhopital") assert(c.CalculusFinals.solution(p).includes("<small>L’H</small>"));
+  }
+}
+c.state.drafts["cf-A-1"]={answer:"prior answer",work:"old scratch"};
+c.CalculusFinals.run({elements:{formId:{value:"0"},pace:{value:"timed"}}});
+const timed=c.state.session;
+assert.equal(timed.ids.length,25);
+assert(Math.abs(timed.deadline-timed.started-7200000)<100);
+assert(!root.innerHTML.includes("prior answer")&&!root.innerHTML.includes("Quick reference"));
+c.setDraft("answer","test");
+c.checkAnswer({preventDefault(){}});
+assert.notEqual(timed.responses[0]?.status,"submitted");
+c.setDraft("work","unit circle");
+c.checkAnswer({preventDefault(){}});
+assert.equal(timed.responses[0].status,"submitted");
+c.setDraft("answer","changed");
+assert.equal(timed.responses[0].answer,"test");
+c.go("reference");
+assert(root.innerHTML.includes("Closed-book final in progress"));
+c.resume();
+c.advance();
+c.setDraft("answer","3");
+c.setDraft("work","x²=9 and x>1");
+c.checkAnswer({preventDefault(){}});
+assert(!root.innerHTML.includes("Reveal worked solution"));
+c.finish();
+assert.equal(timed.responses[1].status,"correct");
+assert.equal(timed.responses[0].status,"self");
+assert(root.innerHTML.includes("Reveal worked solution"));
+assert.equal(c.state.drafts["cf-A-1"].answer,"prior answer");
+console.log("PASS Calculus final forms, graph coverage, filtering, draft isolation, timer, work and closed-book review");

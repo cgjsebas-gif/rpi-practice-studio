@@ -145,7 +145,14 @@ function bootStudio() {
     if (state.filters.hub !== "All" && !hub(state.filters.hub))
       state.filters.hub = "All";
   }
+  function calculusExam(){
+    return isExam() && state.session.ids.every(id=>id.startsWith("cf-"));
+  }
   function draft() {
+    if(calculusExam()){
+      const d=state.session.calcDrafts?.[state.current];
+      return {answer:String(d?.answer??""),work:String(d?.work??""),units:""};
+    }
     return (
       state.drafts[state.current] || {
         answer: "",
@@ -160,7 +167,10 @@ function bootStudio() {
       state.session.responses[state.session.index]?.status === "submitted"
     )
       return;
-    state.drafts[state.current] = { ...draft(), [k]: v };
+    if(calculusExam()){
+      const drafts=state.session.calcDrafts??={};
+      drafts[state.current]={...draft(),[k]:v};
+    } else state.drafts[state.current] = { ...draft(), [k]: v };
     persist();
   }
   function choose(id) {
@@ -263,6 +273,7 @@ function bootStudio() {
       state.session.completed = true;
       state.session.finished = Date.now();
     }
+    delete state.session.calcDrafts;
     updateMissions(true);
     go("summary");
   }
@@ -325,11 +336,16 @@ function bootStudio() {
       }
       const entered = draft(),
         question = current();
+      if (calculusExam() && (!entered.work.trim() || !entered.answer.trim())){
+        feedback={status:"invalid",message:"Enter your answer and show your steps or indicate that you worked on paper."};
+        render();
+        return;
+      }
       const validForActivity =
         E.grade(question, entered.answer, entered.units ?? question.units)
           .status !== "invalid";
       if (
-        ["molecule", "mechanism", "choice"].includes(question.kind) &&
+        (calculusExam() || ["molecule", "mechanism", "choice"].includes(question.kind)) &&
         !validForActivity
       ) {
         feedback = E.grade(question, entered.answer);
@@ -392,6 +408,7 @@ function bootStudio() {
       s.responses[s.index] = {
         ...s.responses[s.index],
         status: feedback.status,
+        ...(p.calcForm?{answer:a.answer,work:a.work}:{}),
         hints: s.responses[s.index]?.hints || [],
       };
     }
@@ -468,6 +485,7 @@ function bootStudio() {
     render();
   }
   function openQuickReference() {
+    if(calculusExam())return;
     const p = current(),
       h = hub(p.hub),
       previous = document.activeElement,
@@ -504,6 +522,7 @@ function bootStudio() {
     return a;
   }
   function sourceLabel(h) {
+    if(h.problems.some(id=>id.startsWith("cf-")))return "Calculus I · Final prep";
     if(h.problems.some(id=>problem(id)?.paper))return "Organic Chemistry I · Exam practice";
     if(h.problems.some(id=>id.startsWith("RPI-")))return "Studio + back exams";
     return h.source === "original"
@@ -532,6 +551,11 @@ function bootStudio() {
   function renderView() {
     const r = state.route,
       active = r.page;
+    if(calculusExam() && ["reference","learn","hub","search","coverage","summary"].includes(r.page)){
+      $("app").innerHTML='<main class="boot-shell"><h1>Closed-book final in progress</h1><p>Learning resources and results unlock when you finish.</p><p id="timer"></p><button class="primary" onclick="resume()">Resume exam</button> <button onclick="finish()">Finish & review</button></main>';
+      tick();
+      return;
+    }
     let navs = [
       ["home", "⌂", "Dashboard"],
       ["learn", "▤", "Learn"],
@@ -547,7 +571,7 @@ function bootStudio() {
       ["orbitarium", "✦", "Orbitarium"],
     ];
     $("app").innerHTML =
-      `<a class="skip" href="#content">Skip to content</a><div class="shell"><aside class="sidebar"><a class="brand" href="#" onclick="go('home');return false"><span class="logo">∴</span><span>Practice Studio<small>RPI · LEARN WITH INTENTION</small></span></a><nav aria-label="Main navigation">${navs.map(([p, i, t]) => `<button class="nav-item ${active === p || (p === "learn" && active === "hub") ? "active" : ""}" ${active === p ? 'aria-current="page"' : ""} onclick="go('${p}')"><span aria-hidden="true">${i}</span>${t}${p === "mistakes" && missedIds().length ? `<b>${missedIds().length}</b>` : ""}</button>`).join("")}</nav><div class="side-note"><strong>Guidance first, always.</strong><p>Your answer comes before the model solution. Choose how much help to reveal.</p></div><label class="theme-label" for="theme">Appearance</label><select id="theme" onchange="theme(this.value)">${["system", "light", "dark"].map((t) => `<option value="${t}" ${state.theme === t ? "selected" : ""}>${t[0].toUpperCase() + t.slice(1)}</option>`).join("")}</select><button onclick="openBackup()">Backup & restore</button><small id="storage-status">${esc(storageMessage || StudioStorage.status() || "Local save · not synced")}</small></aside><main id="content"><div class="topbar">${window.StudyConsistency?.pill() || ""}<span>PRACTICE STUDIO · ORBITARIUM EDITION</span><form class="search" onsubmit="event.preventDefault();searchQuery=this.elements.search.value;go('search')"><label class="sr-only" for="global-search">Search topics, equations and problems</label><input id="global-search" name="search" type="search" placeholder="Search topics, equations, problems…" value="${esc(searchQuery)}"><button aria-label="Search">↗</button></form></div>${pendingSessionStart ? `<section class="panel" role="region" aria-label="Replace active session"><h2>Replace the active session?</h2><p>Submitted attempts and saved drafts stay in your history. A running exam will be finished before starting the new session.</p><div class="actions"><button id="session-replace-confirm" onclick="confirmSessionStart()">Replace session</button><button onclick="cancelSessionStart()">Keep current session</button></div></section>` : ""}${storageMessage ? `<div class="alert">${esc(storageMessage)}</div>` : ""}${r.page === "notfound" ? empty("This study link is unavailable.", "Choose a course or return to the dashboard.", "Dashboard", "go('home')") : r.page === "skills" ? SkillStudio.view() : r.page === "assignments" ? Orbitarium.assignmentsView() : r.page === "orbitarium" ? Orbitarium.view() : r.page === "home" ? home() : r.page === "learn" ? learn() : r.page === "hub" ? hubPage(r.id) : r.page === "library" ? library() : r.page === "practice" ? practice() : r.page === "builder" ? builder() : r.page === "summary" ? summary() : r.page === "mistakes" ? mistakePage() : r.page === "bookmarks" ? bookmarks() : r.page === "reference" ? reference() : ["progress", "settings"].includes(r.page) ? progress() : r.page === "coverage" ? coverage() : searchPage()}<footer><span>Independent learning aid · ${bank.length} practice problems · ${hubs.length} hubs</span><span>Progress stored in this browser. Export a backup in Progress.</span></footer></main></div>`;
+      `<a class="skip" href="#content">Skip to content</a><div class="shell"><aside class="sidebar"><a class="brand" href="#" onclick="go('home');return false"><span class="logo">∴</span><span>Practice Studio<small>RPI · LEARN WITH INTENTION</small></span></a><nav aria-label="Main navigation">${navs.filter(([p])=>!calculusExam() || !["reference","learn","coverage"].includes(p)).map(([p, i, t]) => `<button class="nav-item ${active === p || (p === "learn" && active === "hub") ? "active" : ""}" ${active === p ? 'aria-current="page"' : ""} onclick="go('${p}')"><span aria-hidden="true">${i}</span>${t}${p === "mistakes" && missedIds().length ? `<b>${missedIds().length}</b>` : ""}</button>`).join("")}</nav><div class="side-note"><strong>Guidance first, always.</strong><p>Your answer comes before the model solution. Choose how much help to reveal.</p></div><label class="theme-label" for="theme">Appearance</label><select id="theme" onchange="theme(this.value)">${["system", "light", "dark"].map((t) => `<option value="${t}" ${state.theme === t ? "selected" : ""}>${t[0].toUpperCase() + t.slice(1)}</option>`).join("")}</select><button onclick="openBackup()">Backup & restore</button><small id="storage-status">${esc(storageMessage || StudioStorage.status() || "Local save · not synced")}</small></aside><main id="content"><div class="topbar">${window.StudyConsistency?.pill() || ""}<span>PRACTICE STUDIO · ORBITARIUM EDITION</span><form class="search" onsubmit="event.preventDefault();searchQuery=this.elements.search.value;go('search')"><label class="sr-only" for="global-search">Search topics, equations and problems</label><input id="global-search" name="search" type="search" placeholder="Search topics, equations, problems…" value="${esc(searchQuery)}"><button aria-label="Search">↗</button></form></div>${pendingSessionStart ? `<section class="panel" role="region" aria-label="Replace active session"><h2>Replace the active session?</h2><p>Submitted attempts and saved drafts stay in your history. A running exam will be finished before starting the new session.</p><div class="actions"><button id="session-replace-confirm" onclick="confirmSessionStart()">Replace session</button><button onclick="cancelSessionStart()">Keep current session</button></div></section>` : ""}${storageMessage ? `<div class="alert">${esc(storageMessage)}</div>` : ""}${r.page === "notfound" ? empty("This study link is unavailable.", "Choose a course or return to the dashboard.", "Dashboard", "go('home')") : r.page === "skills" ? SkillStudio.view() : r.page === "assignments" ? Orbitarium.assignmentsView() : r.page === "orbitarium" ? Orbitarium.view() : r.page === "home" ? home() : r.page === "learn" ? learn() : r.page === "hub" ? hubPage(r.id) : r.page === "library" ? library() : r.page === "practice" ? practice() : r.page === "builder" ? builder() : r.page === "summary" ? summary() : r.page === "mistakes" ? mistakePage() : r.page === "bookmarks" ? bookmarks() : r.page === "reference" ? reference() : ["progress", "settings"].includes(r.page) ? progress() : r.page === "coverage" ? coverage() : searchPage()}<footer><span>Independent learning aid · ${bank.length} practice problems · ${hubs.length} hubs</span><span>Progress stored in this browser. Export a backup in Progress.</span></footer></main></div>`;
     window.PhysicsFinals?.mount();
     tick();
     if (r.page === "orbitarium") Orbitarium.mount();
@@ -568,7 +592,7 @@ function bootStudio() {
       )
       .map(
         (c) =>
-          `<section><h2>${c}</h2>${window.OrganicFinals?.panel(c)||""}<div class="topic-grid">${hubs
+          `<section><h2>${c}</h2>${window.CalculusFinals?.panel(c)||""}${window.OrganicFinals?.panel(c)||""}<div class="topic-grid">${hubs
             .filter((h) => h.course === c)
             .map(card)
             .join("")}</div></section>`,
@@ -589,9 +613,10 @@ function bootStudio() {
       )}</section><section class="panel"><label for="topic-note"><h3>Your notes</h3></label><textarea id="topic-note" rows="7" placeholder="A question, a connection, or a mistake to remember…" oninput="state.notes['${id}']=this.value;persist()">${esc(state.notes[id] || "")}</textarea><p class="small muted">Private to this browser. Included in your exported backup.</p></section></aside></div>`;
   }
   function example(p, i) {
-    return `<article class="example"><span class="eyebrow">EXAMPLE ${i + 1} · ${esc(p.difficulty)}</span><h3>${esc(p.title)}</h3><p>${esc(p.prompt)}</p>${safeVisual(p)}<dl><dt>Given & required</dt><dd>The stated values and conditions above define the problem; solve only for the requested result.</dd><dt>Assumptions</dt><dd>${esc(hub(p.hub).assumptions)}</dd><dt>Principle & symbolic setup</dt><dd>${esc(p.setup)}</dd></dl><button onclick="revealedExamples.has('${p.id}')?revealedExamples.delete('${p.id}'):revealedExamples.add('${p.id}');render()">${revealedExamples.has(p.id) ? "Hide walkthrough" : "Reveal worked solution"}</button>${revealedExamples.has(p.id) ? `<div class="solution"><h4>Calculation / reasoning and result</h4><p class="preline">${esc(p.solution)}</p><h4>Check & interpret</h4><p>${p.kind === "number" ? `Requested units: ${esc(p.units || "dimensionless")}. Compare signs, dimensional consistency and physical bounds with the setup. ${esc(checkNote(p))}` : "Check the definition and its conditions against each part of the prompt; a correct label should be supported by reasoning."}</p><h4>Common mistake to avoid</h4><p>${esc(hub(p.hub).mistakes[0])}</p></div>` : ""}<button class="text-link" onclick="openProblem('${p.id}')">Try this problem yourself →</button></article>`;
+    return `<article class="example"><span class="eyebrow">EXAMPLE ${i + 1} · ${esc(p.difficulty)}</span><h3>${esc(p.title)}</h3><p>${p.calcForm?CalculusFinals.math(p.prompt):esc(p.prompt)}</p>${safeVisual(p)}<dl><dt>Given & required</dt><dd>The stated values and conditions above define the problem; solve only for the requested result.</dd><dt>Assumptions</dt><dd>${esc(hub(p.hub).assumptions)}</dd><dt>Principle & symbolic setup</dt><dd>${esc(p.setup)}</dd></dl><button onclick="revealedExamples.has('${p.id}')?revealedExamples.delete('${p.id}'):revealedExamples.add('${p.id}');render()">${revealedExamples.has(p.id) ? "Hide walkthrough" : "Reveal worked solution"}</button>${revealedExamples.has(p.id) ? `<div class="solution"><h4>Calculation / reasoning and result</h4><p class="preline">${p.calcForm ? CalculusFinals.solution(p) : esc(p.solution)}</p><h4>Check & interpret</h4><p>${p.kind === "number" ? `Requested units: ${esc(p.units || "dimensionless")}. Compare signs, dimensional consistency and physical bounds with the setup. ${esc(checkNote(p))}` : "Check the definition and its conditions against each part of the prompt; a correct label should be supported by reasoning."}</p><h4>Common mistake to avoid</h4><p>${esc(hub(p.hub).mistakes[0])}</p></div>` : ""}<button class="text-link" onclick="openProblem('${p.id}')">Try this problem yourself →</button></article>`;
   }
   function checkNote(p) {
+    if(p.calcForm)return p.rubric[0];
     if(p.sourceId) return "Compare your reasoning with the source explanation and check the units.";
     if (p.subject === "Organic Chemistry I")
       return "Check carbon count, formal charges, valence and the stated stereochemical requirements. Structure correctness and explanation quality are separate checks.";
@@ -665,8 +690,12 @@ function bootStudio() {
   function matchesCourse(p,f) {
     return (f.course==="All" || p.subject===f.course) && (f.hub==="All" || p.hub===f.hub);
   }
+  function browseFinals(){
+    state.filters={...E.defaults().filters,course:"Calculus I",source:CalculusFinals.source};
+    go("library");
+  }
   function pool(f) {
-    return bank.filter(p=>matchesCourse(p,f) && (f.source==="All" || (p.paperName || (p.sourceId?"Back exams":"Studio"))===f.source));
+    return bank.filter(p=>matchesCourse(p,f) && (f.source==="All" || (p.sourceGroup || p.paperName || (p.sourceId?"Back exams":"Studio"))===f.source));
   }
   function normalizeFilters() {
     const f=state.filters;
@@ -694,18 +723,18 @@ function bootStudio() {
     else refreshFilters();
   }
   function problemRow(p) {
-    return `<article class="problem-row"><div><div class="eyebrow">${esc(p.subject)} / ${esc(hub(p.hub).title)}</div><h3>${esc(p.title)}</h3><p>${esc(p.prompt)}</p><div class="tags"><span>${esc(p.difficulty)}</span><span>${esc(p.type)}</span>${p.paper?"<span>Final prep</span>":p.sourceId?"<span>Back exam</span>":""}<span>~${p.minutes} min</span>${state.crucial.includes(p.id) ? "<span>⚑ Crucial</span>" : ""}</div></div><button onclick="openProblem('${p.id}')">Practice →</button></article>`;
+    return `<article class="problem-row"><div><div class="eyebrow">${esc(p.subject)} / ${esc(hub(p.hub).title)}</div><h3>${esc(p.title)}</h3><p>${p.calcForm?CalculusFinals.math(p.prompt):esc(p.prompt)}</p><div class="tags"><span>${esc(p.difficulty)}</span><span>${esc(p.type)}</span>${(p.paper||p.calcForm)?"<span>Final prep</span>":p.sourceId?"<span>Back exam</span>":""}<span>~${p.minutes} min</span>${state.crucial.includes(p.id) ? "<span>⚑ Crucial</span>" : ""}</div></div><button onclick="openProblem('${p.id}')">Practice →</button></article>`;
   }
   function library() {
     normalizeFilters();
     const f=state.filters,ps=filtered(),list=pool(f);
     const options=(key,values)=>["All",...new Set(values)].map(v=>`<option value="${esc(v)}" ${f[key]===v?"selected":""}>${esc(v)}</option>`).join("");
     const topics=hubs.filter(h=>f.course==="All" || h.course===f.course);
-    return `${heading("PRACTICE LIBRARY","Practice with purpose.","Browse all questions together or narrow the list. Exam question types and difficulty levels are estimates.")}${quickFilters()}
+    return `${heading("PRACTICE LIBRARY","Practice with purpose.","Browse all questions together or narrow the list. Exam question types and difficulty levels are estimates.")}${calculusExam()?'<div class="session-strip"><span id="timer"></span><button class="primary" onclick="resume()">Resume closed-book final</button></div>':window.CalculusFinals?.panel(f.course)||""}${quickFilters()}
     <form class="filters" onsubmit="event.preventDefault();setFilter('query',this.elements.query.value)">
     ${courseFilter("refreshFilters()")}
     <label>Topic<select onchange="setFilter('hub',this.value)"><option value="All">All</option>${topics.map(h=>`<option value="${h.id}" ${f.hub===h.id?"selected":""}>${esc(h.title)}</option>`).join("")}</select></label>
-    <label>Source<select onchange="setFilter('source',this.value)">${options("source",bank.filter(p=>matchesCourse(p,f)).map(p=>p.paperName || (p.sourceId?"Back exams":"Studio")))}</select></label>
+    <label>Source<select onchange="setFilter('source',this.value)">${options("source",bank.filter(p=>matchesCourse(p,f)).map(p=>p.sourceGroup || p.paperName || (p.sourceId?"Back exams":"Studio")))}</select></label>
     <label>Difficulty<select onchange="setFilter('difficulty',this.value)">${options("difficulty",["Foundation","Core","Integration"].filter(d=>list.some(p=>p.difficulty===d)))}</select></label>
     <label>Type<select onchange="setFilter('type',this.value)">${options("type",list.filter(p=>f.difficulty==="All"||p.difficulty===f.difficulty).map(p=>p.type).sort())}</select></label>
     <label>Contains<input id="library-query" name="query" value="${esc(f.query)}" type="search" oninput="state.filters.query=this.value;updateResults()"></label>
@@ -730,7 +759,7 @@ function bootStudio() {
   function practice() {
     if (state.session?.completed) {
       const p = current();
-      return `${heading("SAVED QUESTION", p.title, "Your completed session remains saved. Start a new practice attempt when you are ready.")}<section class="panel"><p>${esc(p.prompt)}</p>${safeVisual(p)}<button class="primary" onclick="openProblem('${p.id}')">Start new practice</button><button onclick="go('summary')">Return to session results</button></section>`;
+      return `${heading("SAVED QUESTION", p.title, "Your completed session remains saved. Start a new practice attempt when you are ready.")}<section class="panel"><p>${p.calcForm?CalculusFinals.math(p.prompt):esc(p.prompt)}</p>${safeVisual(p)}<button class="primary" onclick="openProblem('${p.id}')">Start new practice</button><button onclick="go('summary')">Return to session results</button></section>`;
     }
 
     if(current().sourceId && !current().q) return safeVisual(current());
@@ -743,7 +772,7 @@ function bootStudio() {
       h = hub(p.hub),
       attempted = state.attempts.some((a) => a.id === p.id),
       units = p.units;
-    return `<div class="breadcrumbs"><button onclick="go('library')">Practice library</button><span>/ ${esc(p.subject)} / ${esc(h.title)}</span></div><div class="session-strip"><span>${esc(s?.mode || "Guided practice")} · ${s ? `${s.index + 1} / ${s.ids.length}` : "1 / 1"}</span><span id="timer" role="timer" aria-label="Time remaining"></span><button onclick="openQuickReference()">Quick reference / scratchpad</button><button onclick="finish()">Finish & review</button><button onclick="go('library')">Save & leave <kbd>Esc</kbd></button></div><p class="shortcut-note">Outside text fields: <kbd>Enter</kbd> check / continue · <kbd>H</kbd> hint · <kbd>R</kbd> flag · <kbd>Esc</kbd> leave · 1–5 select choices when available</p><div class="practice-layout"><article class="panel question"><div class="question-top"><span class="badge">${esc(p.difficulty)} · ${esc(p.type)} · ~${p.minutes} min</span><button aria-pressed="${state.saved.includes(p.id)}" onclick="toggle('saved','${p.id}')">${state.saved.includes(p.id) ? "★ Saved" : "☆ Save"}</button></div><h1 id="main-heading" tabindex="-1">${esc(p.title)}</h1><p class="prompt">${esc(p.prompt)}</p>${safeVisual(p)}<details><summary>Learning objective, prerequisites & source</summary><p><strong>Objective:</strong> ${esc(p.objective)}</p><p><strong>Prerequisites:</strong> ${esc(h.prereqs.map((x) => hub(x)?.title).join(", ") || "Basic algebra or careful reading")}</p><p><strong>Subtopic:</strong> ${esc(p.subtopic)}</p><p class="small">${esc(p.source)}</p></details>${window.MoleculeStudio?.section(p, d, isExam() && s.responses[s.index]?.status === "submitted") || ""}${window.MechanismStudio?.section(p, d, isExam() && s.responses[s.index]?.status === "submitted") || ""}<form onsubmit="checkAnswer(event)"><fieldset class="answer-fields" ${isExam() && s.responses[s.index]?.status === "submitted" ? "disabled" : ""}><label for="work">${p.subject === "Physics I" ? "Organized working" : "Your reasoning / scratch work"}</label><textarea id="work" class="working" rows="4" placeholder="Given → assumptions → principle → symbolic setup → calculation → check" oninput="setDraft('work',this.value)">${esc(d.work)}</textarea>${p.subject === "Physics I" ? `<details class="workcheck"><summary>Physics organization check</summary>${["Define the system and given quantities with units", "Draw relevant forces / axes or a system boundary", "State the principle and symbolic equation", "Check dimensions, sign and physical reasonableness"].map((t, i) => `<label class="check"><input type="checkbox" ${workChecks[i] ? "checked" : ""} onchange="workChecks[${i}]=this.checked">${t}</label>`).join("")}<button type="button" onclick="checkWork()">Check organization</button><p id="work-message" role="status">${esc(workMessage)}</p><p class="small muted">A checklist checks your organization, not the correctness of your derivation.</p></details>` : ""}${
+    return `<div class="breadcrumbs"><button onclick="go('library')">Practice library</button><span>/ ${esc(p.subject)} / ${esc(h.title)}</span></div><div class="session-strip"><span>${esc(s?.mode || "Guided practice")} · ${s ? `${s.index + 1} / ${s.ids.length}` : "1 / 1"}</span><span id="timer" role="timer" aria-label="Time remaining"></span>${calculusExam()?"<span>Closed book</span>":'<button onclick="openQuickReference()">Quick reference / scratchpad</button>'}<button onclick="finish()">Finish & review</button><button onclick="go('library')">Save & leave <kbd>Esc</kbd></button></div><p class="shortcut-note">Outside text fields: <kbd>Enter</kbd> check / continue · <kbd>H</kbd> hint · <kbd>R</kbd> flag · <kbd>Esc</kbd> leave · 1–5 select choices when available</p><div class="practice-layout"><article class="panel question"><div class="question-top"><span class="badge">${esc(p.difficulty)} · ${esc(p.type)} · ~${p.minutes} min</span><button aria-pressed="${state.saved.includes(p.id)}" onclick="toggle('saved','${p.id}')">${state.saved.includes(p.id) ? "★ Saved" : "☆ Save"}</button></div><h1 id="main-heading" tabindex="-1">${esc(p.title)}</h1><p class="prompt">${p.calcForm?CalculusFinals.math(p.prompt):esc(p.prompt)}</p>${safeVisual(p)}<details><summary>Learning objective, prerequisites & source</summary><p><strong>Objective:</strong> ${esc(p.objective)}</p><p><strong>Prerequisites:</strong> ${esc(h.prereqs.map((x) => hub(x)?.title).join(", ") || "Basic algebra or careful reading")}</p><p><strong>Subtopic:</strong> ${esc(p.subtopic)}</p><p class="small">${esc(p.source)}</p></details>${window.MoleculeStudio?.section(p, d, isExam() && s.responses[s.index]?.status === "submitted") || ""}${window.MechanismStudio?.section(p, d, isExam() && s.responses[s.index]?.status === "submitted") || ""}<form onsubmit="checkAnswer(event)"><fieldset class="answer-fields" ${isExam() && s.responses[s.index]?.status === "submitted" ? "disabled" : ""}><label for="work">${p.calcForm ? "Show your work" : p.subject === "Physics I" ? "Organized working" : "Your reasoning / scratch work"}</label><textarea id="work" class="working" rows="4" placeholder="${p.calcForm ? "Write your steps here or record that you worked on paper." : "Given → assumptions → principle → symbolic setup → calculation → check"}" oninput="setDraft('work',this.value)">${esc(d.work)}</textarea>${p.calcForm?`<p class="small">${esc(p.rubric[0])} ${p.kind==="rubric"?"Self-check your final expression after submission.":"Only the numerical result is auto-checked."}</p>`:""}${p.subject === "Physics I" ? `<details class="workcheck"><summary>Physics organization check</summary>${["Define the system and given quantities with units", "Draw relevant forces / axes or a system boundary", "State the principle and symbolic equation", "Check dimensions, sign and physical reasonableness"].map((t, i) => `<label class="check"><input type="checkbox" ${workChecks[i] ? "checked" : ""} onchange="workChecks[${i}]=this.checked">${t}</label>`).join("")}<button type="button" onclick="checkWork()">Check organization</button><p id="work-message" role="status">${esc(workMessage)}</p><p class="small muted">A checklist checks your organization, not the correctness of your derivation.</p></details>` : ""}${
       Array.isArray(p.options)
         ? `<div class="choice-options ${p.sourceId ? "exam-options" : ""}" role="group" aria-label="Answer choices">${p.options
             .slice(0, 5)
@@ -753,7 +782,7 @@ function bootStudio() {
             )
             .join("")}</div>`
         : ""
-    }<div class="answer-grid" ${["molecule", "mechanism"].includes(p.kind) ? "hidden" : ""}><div><label for="answer">${p.kind === "rubric" ? "Your explanation / recall" : "Your answer"}</label>${p.kind === "rubric" ? `<textarea id="answer" rows="4" required oninput="setDraft('answer',this.value)" placeholder="Retrieve or reason first. You will assess against a rubric.">${esc(d.answer)}</textarea>` : `<input id="answer" type="text" ${["molecule", "mechanism"].includes(p.kind) ? "" : "required"} value="${esc(d.answer)}" oninput="setDraft('answer',this.value)" placeholder="${p.kind === "number" ? "Number, 1/3, or 2.5e-3" : "Your response"}">`}</div>${
+    }<div class="answer-grid" ${["molecule", "mechanism"].includes(p.kind) ? "hidden" : ""}><div><label for="answer">${p.calcForm ? "Final answer" : p.kind === "rubric" ? "Your explanation / recall" : "Your answer"}</label>${p.kind === "rubric" ? `<textarea id="answer" rows="4" required oninput="setDraft('answer',this.value)" placeholder="${p.calcForm?"Use exact notation. Plain text such as x^2 is fine.":"Retrieve or reason first. You will assess against a rubric."}">${esc(d.answer)}</textarea>` : `<input id="answer" type="text" ${["molecule", "mechanism"].includes(p.kind) ? "" : "required"} value="${esc(d.answer)}" oninput="setDraft('answer',this.value)" placeholder="${p.kind === "number" ? "Number, 1/3, or 2.5e-3" : "Your response"}">`}</div>${
       p.kind === "number" && units
         ? `<div><label for="answer-units">Units</label><input id="answer-units" list="unit-list" value="${esc(d.units ?? units)}" oninput="setDraft('units',this.value)"><datalist id="unit-list">${Object.keys(
             E.units,
@@ -762,7 +791,7 @@ function bootStudio() {
             .map((u) => `<option value="${u}">`)
             .join("")}</datalist></div>`
         : ""
-    }</div>${p.kind === "number" ? `<p class="small muted">Tolerance: ${100 * (p.relTol ?? 0.005)}% relative or ${p.absTol ?? 1e-8} ${esc(units || "dimensionless")}, whichever is larger. Compatible units are converted; symbolic expressions are not auto-graded.</p>` : ""}</fieldset><div class="actions"><button class="primary" type="submit" ${isExam() && s.responses[s.index]?.status === "submitted" ? "disabled" : ""}>${isExam() ? "Lock response" : p.kind === "rubric" ? "Submit for self-check" : "Check my answer"} <kbd>Enter</kbd> →</button><button type="button" onclick="previous()" ${!s || s.index === 0 ? "disabled" : ""}>Previous</button><button type="button" onclick="advance()">${s && s.index === s.ids.length - 1 ? "Finish session" : "Next question"}</button></div></form>${confidenceControls()}${feedback ? `<div class="feedback ${feedback.status}" role="status"><strong>${{ correct: "✓ Correct", incorrect: "↺ Review this", invalid: "Check your entry", self: "Self-assessment", submitted: "Response saved" }[feedback.status]}</strong><p>${esc(feedback.message)}</p>${!isExam() && feedback.status !== "invalid" && lastAttempt !== null ? `<details ${p.kind === "rubric" ? "open" : ""}><summary>Self-assessment rubric</summary><ul>${p.rubric.map((t) => `<li>${esc(t)}</li>`).join("")}</ul><p class="small">Use this for open-ended work or a genuinely equivalent response. Self-assessed results are labeled in progress.</p><div class="actions"><button onclick="assess(true)">Meets the criteria</button><button onclick="assess(false)">Needs more practice</button></div></details>` : ""}</div>` : ""}<div class="question-bottom"><button onclick="toggle('crucial','${p.id}')" aria-pressed="${state.crucial.includes(p.id)}">${state.crucial.includes(p.id) ? "⚑ Crucial for review" : "⚑ Mark crucial"} <kbd>R</kbd></button><button class="text-link" ${isExam() ? "disabled" : ""} onclick="go('hub','${p.hub}')">Open learning hub →</button></div></article><aside><section class="panel help"><h2>${isExam() ? "Exam in progress" : "Help, on your terms."}</h2><p>${isExam() ? "Worked-answer help and correctness feedback are locked until you finish. The scoped quick reference and scratchpad remain available." : "Each level stays separate. Nothing opens automatically."}</p>${[
+    }</div>${p.kind === "number" ? `<p class="small muted">Tolerance: ${100 * (p.relTol ?? 0.005)}% relative or ${p.absTol ?? 1e-8} ${esc(units || "dimensionless")}, whichever is larger. Compatible units are converted; symbolic expressions are not auto-graded.</p>` : ""}</fieldset><div class="actions"><button class="primary" type="submit" ${isExam() && s.responses[s.index]?.status === "submitted" ? "disabled" : ""}>${isExam() ? "Lock response" : p.kind === "rubric" ? "Submit for self-check" : "Check my answer"} <kbd>Enter</kbd> →</button><button type="button" onclick="previous()" ${!s || s.index === 0 ? "disabled" : ""}>Previous</button><button type="button" onclick="advance()">${s && s.index === s.ids.length - 1 ? "Finish session" : "Next question"}</button></div></form>${confidenceControls()}${feedback ? `<div class="feedback ${feedback.status}" role="status"><strong>${{ correct: "✓ Correct", incorrect: "↺ Review this", invalid: "Check your entry", self: "Self-assessment", submitted: "Response saved" }[feedback.status]}</strong><p>${esc(feedback.message)}</p>${!isExam() && feedback.status !== "invalid" && lastAttempt !== null ? `<details ${p.kind === "rubric" ? "open" : ""}><summary>Self-assessment rubric</summary><ul>${p.rubric.map((t) => `<li>${esc(t)}</li>`).join("")}</ul><p class="small">Use this for open-ended work or a genuinely equivalent response. Self-assessed results are labeled in progress.</p><div class="actions"><button onclick="assess(true)">Meets the criteria</button><button onclick="assess(false)">Needs more practice</button></div></details>` : ""}</div>` : ""}<div class="question-bottom"><button onclick="toggle('crucial','${p.id}')" aria-pressed="${state.crucial.includes(p.id)}">${state.crucial.includes(p.id) ? "⚑ Crucial for review" : "⚑ Mark crucial"} <kbd>R</kbd></button><button class="text-link" ${isExam() ? "disabled" : ""} onclick="go('hub','${p.hub}')">Open learning hub →</button></div></article><aside><section class="panel help"><h2>${isExam() ? "Exam in progress" : "Help, on your terms."}</h2><p>${calculusExam() ? "Show each step. No formula sheet or hints. Responses lock until the exam ends." : isExam() ? "Worked-answer help and correctness feedback are locked until you finish. The scoped quick reference and scratchpad remain available." : "Each level stays separate. Nothing opens automatically."}</p>${[
       ["clarify", "Clarification", "What is being asked?"],
       ["hint", "Conceptual hint", "Find a direction"],
       ["setup", "Equation & setup", "Start the reasoning"],
@@ -779,7 +808,7 @@ function bootStudio() {
       )
       .join(
         "",
-      )}${!attempted && !isExam() ? '<p class="small muted">Submit your own attempt to unlock the full solution.</p>' : ""}${help ? `<div class="help-content ${help === "solution" ? "solution" : ""}" role="status"><h3>${help === "solution" ? (p.paper ? "Answer key" : "Worked solution") : "Guidance"}</h3><p class="preline">${esc(p[help])}</p>${help === "solution" ? (window.MoleculeStudio?.solutions(p) || "") + (window.MechanismStudio?.solutions(p) || "") + (p.paper ? OrganicFinals.visual(p,true) : "") : ""}${help === "solution" ? `<p class="small">${esc(checkNote(p))}</p>` : ""}</div>` : ""}</section><section class="panel"><h3>Useful reminders</h3><p>${isExam() ? "Submit your own reasoning. You can revisit locked responses, but cannot edit them." : esc(h.mistakes[0]) + " is a common pitfall in this topic."}</p><button class="list-link" ${isExam() ? "disabled" : ""} onclick="go('reference')">Equations & unit converter →</button><p class="small muted">Responses, drafts and session position save locally. Leaving this page does not reveal or discard an answer.</p></section></aside></div>`;
+      )}${!attempted && !isExam() ? '<p class="small muted">Submit your own attempt to unlock the full solution.</p>' : ""}${help ? `<div class="help-content ${help === "solution" ? "solution" : ""}" role="status"><h3>${help === "solution" ? (p.paper ? "Answer key" : "Worked solution") : "Guidance"}</h3><p class="preline">${p.calcForm && help==="solution" ? CalculusFinals.solution(p) : esc(p[help])}</p>${help === "solution" ? (window.MoleculeStudio?.solutions(p) || "") + (window.MechanismStudio?.solutions(p) || "") + (p.paper ? OrganicFinals.visual(p,true) : "") : ""}${help === "solution" ? `<p class="small">${esc(checkNote(p))}</p>` : ""}</div>` : ""}</section><section class="panel"><h3>Useful reminders</h3><p>${isExam() ? "Submit your own reasoning. You can revisit locked responses, but cannot edit them." : esc(h.mistakes[0]) + " is a common pitfall in this topic."}</p><button class="list-link" ${isExam() ? "disabled" : ""} onclick="go('reference')">Equations & unit converter →</button><p class="small muted">Responses, drafts and session position save locally. Leaving this page does not reveal or discard an answer.</p></section></aside></div>`;
   }
   function checkWork() {
     let n = Object.values(workChecks).filter(Boolean).length;
@@ -790,7 +819,7 @@ function bootStudio() {
     $("work-message").textContent = workMessage;
   }
   function builder() {
-    return `${heading("MIXED REVIEW & PRACTICE EXAMS", "Build a useful study session.", "Generated practice sessions draw from this library. They do not predict an upcoming exam.")}<form class="panel" onsubmit="buildSession(event)"><div class="filters"><label>Mode<select id="session-mode"><option value="Guided practice">Guided practice · immediate feedback</option><option value="Practice exam">Timed exam · results at the end</option></select></label><label>Difficulty<select id="session-difficulty"><option>All</option><option>Foundation</option><option>Core</option><option>Integration</option></select></label><label>Question count<input id="session-count" type="number" min="1" max="100" value="10" required></label><label>Optional timer (minutes)<input id="session-minutes" type="number" min="0" max="240" value="0" required></label></div><p class="small muted">Guided practice may be untimed. Exams allow the scoped quick reference and scratchpad, default to 30 minutes when no duration is entered, lock submitted responses, and finish when time expires. Worked solutions stay hidden.</p><fieldset><legend>Select topics</legend><div class="actions"><button type="button" onclick="document.querySelectorAll('[name=session-topic]').forEach(x=>x.checked=true)">Select all</button><button type="button" onclick="document.querySelectorAll('[name=session-topic]').forEach(x=>x.checked=false)">Clear selection</button></div><div class="builder-grid">${courses
+    return `${heading("MIXED REVIEW & PRACTICE EXAMS", "Build a useful study session.", "Generated practice sessions draw from this library. They do not predict an upcoming exam.")}<form class="panel" onsubmit="buildSession(event)"><div class="filters"><label>Mode<select id="session-mode"><option value="Guided practice">Guided practice · immediate feedback</option><option value="Practice exam">Timed exam · results at the end</option></select></label><label>Difficulty<select id="session-difficulty"><option>All</option><option>Foundation</option><option>Core</option><option>Integration</option></select></label><label>Question count<input id="session-count" type="number" min="1" max="100" value="10" required></label><label>Optional timer (minutes)<input id="session-minutes" type="number" min="0" max="240" value="0" required></label></div><p class="small muted">Guided practice may be untimed. Mixed exams allow the scoped quick reference and scratchpad unless all questions are Calculus I final prep, default to 30 minutes when no duration is entered, lock submitted responses, and finish when time expires. Worked solutions stay hidden.</p><fieldset><legend>Select topics</legend><div class="actions"><button type="button" onclick="document.querySelectorAll('[name=session-topic]').forEach(x=>x.checked=true)">Select all</button><button type="button" onclick="document.querySelectorAll('[name=session-topic]').forEach(x=>x.checked=false)">Clear selection</button></div><div class="builder-grid">${courses
       .map(
         (c) =>
           `<div><h3>${c}</h3>${hubs
@@ -905,6 +934,10 @@ function bootStudio() {
       render();
     }
   }
+  function finalReview(p,r){
+    if(!p.calcForm || !state.session.completed || !r.answer)return "";
+    return `<details><summary>Review my work</summary><p>${p.calcForm?CalculusFinals.math(p.prompt):esc(p.prompt)}</p>${safeVisual(p)}<p class="preline">${esc(r.work)}</p><p>Your answer · ${esc(r.answer)}</p><details><summary>Reveal worked solution</summary><p>${CalculusFinals.solution(p)}</p></details></details>`;
+  }
   function summary() {
     let s = state.session;
     if (!s)
@@ -929,7 +962,7 @@ function bootStudio() {
       })
       .join(
         "",
-      )}</div><h2>Question-by-question</h2>${rows.map(({ p, r }, index) => `<div class="result-line panel"><div><span class="badge">${{ correct: "✓ Correct", incorrect: "↺ Missed", self: "Self-check pending", skipped: "Not submitted" }[r.status]}${r.selfAssessed ? " · self-assessed" : ""}</span><h3>${esc(p.title)}</h3><p>Objective: ${esc(scopeObjectives[p.hub]?.objectives.find((o) => o.id === p.id)?.label || p.objective)}</p><p>Help: ${esc((r.hints || []).join(", ") || "none")}</p>${r.status === "self" ? `<details><summary>Assess your reasoning</summary><p>Your response: ${esc(r.answer || "See your saved draft in Progress.")}</p><ul>${(p.rubric || []).map((t) => `<li>${esc(t)}</li>`).join("")}</ul><button onclick="assessSession(${index},true)">Meets the criteria</button><button onclick="assessSession(${index},false)">Needs more practice</button></details>` : ""}</div><button onclick="openProblem('${p.id}')">Retry</button></div>`).join("")}`;
+      )}</div><h2>Question-by-question</h2>${rows.map(({ p, r }, index) => `<div class="result-line panel"><div><span class="badge">${{ correct: "✓ Correct", incorrect: "↺ Missed", self: "Self-check pending", skipped: "Not submitted" }[r.status]}${r.selfAssessed ? " · self-assessed" : ""}</span><h3>${esc(p.title)}</h3><p>Objective: ${esc(scopeObjectives[p.hub]?.objectives.find((o) => o.id === p.id)?.label || p.objective)}</p><p>Help: ${esc((r.hints || []).join(", ") || "none")}</p>${finalReview(p,r)}${r.status === "self" ? `<details><summary>Assess your reasoning</summary><p>Your response: ${esc(r.answer || "See your saved draft in Progress.")}</p><ul>${(p.rubric || []).map((t) => `<li>${esc(t)}</li>`).join("")}</ul><button onclick="assessSession(${index},true)">Meets the criteria</button><button onclick="assessSession(${index},false)">Needs more practice</button></details>` : ""}</div><button onclick="openProblem('${p.id}')">Retry</button></div>`).join("")}`;
   }
   async function printSession() {
     if(state.session?.ids.some(id=>problem(id)?.sourceId)){
@@ -942,7 +975,7 @@ function bootStudio() {
     section.innerHTML = `<h1>${esc(s.mode)} — practice questions</h1><p>Practice Studio · PHYS 1100 archive via jmdwest-ctrl. Answers omitted.</p>${s.ids
       .map((id, i) => {
         let p = problem(id);
-        return `<article><h2>${i + 1}. ${esc(p.title)}</h2><p>${esc(p.prompt)}</p>${safeVisual(p)}${p.sourceId?p.options.map((letter,j)=>'<div class="exam-sheet">'+letter+' '+PhysicsFinals.option(p,j)+'</div>').join(""):""}<p>Answer / working:</p><div style="height:120px;border-bottom:1px solid #aaa"></div></article>`;
+        return `<article><h2>${i + 1}. ${esc(p.title)}</h2><p>${p.calcForm?CalculusFinals.math(p.prompt):esc(p.prompt)}</p>${safeVisual(p)}${p.sourceId?p.options.map((letter,j)=>'<div class="exam-sheet">'+letter+' '+PhysicsFinals.option(p,j)+'</div>').join(""):""}<p>Answer / working:</p><div style="height:120px;border-bottom:1px solid #aaa"></div></article>`;
       })
       .join("")}`;
     document.body.append(section);
@@ -1099,7 +1132,7 @@ function bootStudio() {
     render();
   }
   function coverage() {
-    return `${heading("HONEST COVERAGE", "What is covered—and what is still missing.", "Counts include the Physics I and Organic Chemistry I exam banks. Source alignment describes the materials located, not a guarantee of current exam coverage.")}<div class="stat-grid"><div><b>${hubs.length}</b><span>Learning hubs</span></div><div><b>${hubs.reduce((n, h) => n + h.examples.length, 0)}</b><span>Worked-example views · shared problem bank</span></div><div><b>${bank.length}</b><span>Practice questions · ${bank.filter((p) => !/^q\d+$/.test(p.id)).length} new</span></div><div><b>${bank.filter((p) => /^q\d+$/.test(p.id)).length}</b><span>Active original questions retained with stable IDs</span></div></div><section class="panel"><h2>Curriculum map</h2><p>All three courses cover standard introductory topics. Public textbook supplements provide additional references. Instructor-specific exam boundaries remain unverified.</p><div class="table-scroll"><table><thead><tr><th>Course / unit / topic</th><th>Practice</th><th>Examples</th><th>Support</th></tr></thead><tbody>${hubs.map((h) => `<tr><td><small>${h.course} · ${h.unit}</small><br><button class="text-link" onclick="go('hub','${h.id}')">${h.title}</button></td><td>${h.problems.length}</td><td>${h.examples.length}</td><td>${sourceLabel(h)}</td></tr>`).join("")}</tbody></table></div></section><section class="panel"><h2>Documented gaps & next authoring work</h2>${gaps.map((g) => `<article class="gap"><span class="badge">${g.status}</span><h3>${g.course} · ${g.area}</h3><p>${g.detail}</p></article>`).join("")}</section><section class="panel"><h2>Sources and review limits</h2>${Object.values(
+    return `${heading("HONEST COVERAGE", "What is covered—and what is still missing.", "Counts include original Calculus I simulations and the Physics I and Organic Chemistry I exam banks. Source alignment describes the materials located, not a guarantee of current exam coverage.")}<div class="stat-grid"><div><b>${hubs.length}</b><span>Learning hubs</span></div><div><b>${hubs.reduce((n, h) => n + h.examples.length, 0)}</b><span>Worked-example views · shared problem bank</span></div><div><b>${bank.length}</b><span>Practice questions · ${bank.filter((p) => !/^q\d+$/.test(p.id)).length} new</span></div><div><b>${bank.filter((p) => /^q\d+$/.test(p.id)).length}</b><span>Active original questions retained with stable IDs</span></div></div><section class="panel"><h2>Curriculum map</h2><p>All three courses cover standard introductory topics. Public textbook supplements provide additional references. Instructor-specific exam boundaries remain unverified.</p><div class="table-scroll"><table><thead><tr><th>Course / unit / topic</th><th>Practice</th><th>Examples</th><th>Support</th></tr></thead><tbody>${hubs.map((h) => `<tr><td><small>${h.course} · ${h.unit}</small><br><button class="text-link" onclick="go('hub','${h.id}')">${h.title}</button></td><td>${h.problems.length}</td><td>${h.examples.length}</td><td>${sourceLabel(h)}</td></tr>`).join("")}</tbody></table></div></section><section class="panel"><h2>Documented gaps & next authoring work</h2>${gaps.map((g) => `<article class="gap"><span class="badge">${g.status}</span><h3>${g.course} · ${g.area}</h3><p>${g.detail}</p></article>`).join("")}</section><section class="panel"><h2>Sources and review limits</h2>${Object.values(
       Object.fromEntries(hubs.map((h) => [h.source, sources[h.source]])),
     )
       .map(
@@ -1160,7 +1193,7 @@ function bootStudio() {
     checkNote,
     interactive,
     updateModel,
-    filtered, changeCourse, setFilter, refreshFilters, resetLibrary, startFiltered, startTopic, browseTopic, updateResults,
+    filtered, browseFinals, changeCourse, setFilter, refreshFilters, resetLibrary, startFiltered, startTopic, browseTopic, updateResults,
     problemRow,
     library,
     empty,
@@ -1290,6 +1323,7 @@ function bootStudio() {
 
   function safeVisual(p) {
     try {
+      if(p.calcForm)return CalculusFinals.visual(p);
       if(p.paper) return OrganicFinals.visual(p);
       if(p.sourceId) return PhysicsFinals.visual(p);
       return visual(p);
