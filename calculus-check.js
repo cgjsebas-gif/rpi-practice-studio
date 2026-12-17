@@ -26,7 +26,17 @@ window.CalculusCheck = (() => {
       }
     }
   };
-  function parse(input){
+  // The display path consumes the exact same tokens and precedence as grading.
+  const row=body=>'<mrow>'+body+'</mrow>';
+  const group=body=>row('<mo>(</mo>'+body+'<mo>)</mo>');
+  const powerOf=(a,b)=>'<msup>'+a+b+'</msup>';
+  function displayBinary(op,a,b){
+    if(op==="/")return '<mfrac>'+a+b+'</mfrac>';
+    if(op==="^")return powerOf(a,b);
+    return row(a+'<mo>'+({"*":"·","-":"−","+":"+"})[op]+'</mo>'+b);
+  }
+  function parse(input,view=null){
+    const combine=view?displayBinary:binary;
     const fail=message=>{throw new Error(message)};
     if(input.length>500)fail("Use at most 500 characters in the answer field.");
     let cleaned=input.toLowerCase().trim()
@@ -38,6 +48,7 @@ window.CalculusCheck = (() => {
       cleaned=cleaned.replace(/frac\s*\{([^{}]+)\}\s*\{([^{}]+)\}/g,"(($1)/($2))")
         .replace(/\{([^{}]+)\}/g,(all,inner,k,str)=>/frac\s*$|\}\s*$/.test(str.slice(0,k))?all:"("+inner+")");
     }
+    if(view)cleaned=cleaned.replace(/(?:int|∫)\s*\[([^,\]]+),([^\]]+)\]/g,"bounded($1)($2)");
     const s=cleaned
       .replace(/[−–]/g,"-").replace(/[×·⋅]/g,"*").replace(/÷/g,"/").replace(/\*\*/g,"^")
       .replace(/ˣ/g,"^(x)").replace(/π/g,"pi").replace(/√/g,"sqrt").replace(/[\[{]/g,"(").replace(/[\]}]/g,")")
@@ -45,20 +56,42 @@ window.CalculusCheck = (() => {
       .replace(/\bk\b/g,"c")
       .replace(/arc(sin|cos|tan)/g,"a$1").replace(/\|([^|]+)\|/g,"abs($1)")
       .replace(/\s+/g,"");
-    const tokens=s.match(/(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?|sqrt|asin|acos|atan|sin|cos|tan|cot|sec|csc|exp|log|ln|abs|pi|[xce()+*/^-]/g)||[];
-    if(!s || tokens.join("")!==s || tokens.length>220)fail("Use x, numbers, pi, e, +, −, *, /, ^ and supported functions. Group denominators with parentheses.");
+    const source=view?s.replace(/d\/dx/g,"deriv").replace(/∫/g,"int") : s;
+    const tokens=source.match(/(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?|bounded|deriv|int|dx|sqrt|asin|acos|atan|sin|cos|tan|cot|sec|csc|exp|log|ln|abs|pi|[xce()+*/^-]/g)||[];
+    if(!s || tokens.join("")!==source || tokens.length>220)fail("Use x, numbers, pi, e, +, −, *, /, ^ and supported functions. Group denominators with parentheses.");
     let i=0;
     const peek=()=>tokens[i], take=()=>tokens[i++];
-    function atom(){
+    function atom(strip=false){
       const t=take();
+      if(view && (t===undefined || t===")")){
+        i--;
+        view.partial=true;
+        return "<mo>□</mo>";
+      }
+      if(t==="deriv"||t==="int"||t==="bounded"){
+        if(!view)fail("Enter the evaluated result. Use integral or derivative notation in your work.");
+        view.operator=true;
+        const symbol=t==="bounded"?"<msubsup><mo>∫</mo>"+atom(true)+atom(true)+"</msubsup>":"<mo>∫</mo>";
+        const grouped=peek()==="(";
+        const body=grouped?atom(true):expression(t==="deriv"?3:0);
+        if(t==="deriv")return row("<mfrac><mi>d</mi><mrow><mi>d</mi><mi>x</mi></mrow></mfrac>"+group(body));
+        if(peek()==="dx")take();
+        return row(symbol+body+"<mspace width='0.2em'/><mi mathvariant='normal'>d</mi><mi>x</mi>");
+      }
       if(t==="("){
         const a=expression(0);
-        if(take()!==")")fail("Check the matching parentheses.");
-        return a;
+        if(view && !peek())view.partial=true;
+        else if(take()!==")")fail("Check the matching parentheses.");
+        return view&&!strip?group(a):a;
       }
       if(t==="-"||t==="+"){
         const a=expression(3);
+        if(view)return row("<mo>"+(t==="-"?"−":"+")+"</mo>"+a);
         return t==="-"?binary("*",constant(-1),a):a;
+      }
+      if(view){
+        if(["pi","e","x","c"].includes(t))return "<mi>"+(t==="pi"?"π":t==="c"?"C":t)+"</mi>";
+        if(Number.isFinite(Number(t)))return "<mn>"+t+"</mn>";
       }
       if(t==="x")return x=>[x,1];
       if(t==="c")return (x,c)=>[c,0];
@@ -66,10 +99,21 @@ window.CalculusCheck = (() => {
       if(Number.isFinite(Number(t)))return constant(Number(t));
       if(Object.hasOwn(functions,t)){
         let power;
-        if(peek()==="^"){take();power=atom()}
+        if(peek()==="^"){take();power=atom(true)}
         const grouped=peek()==="(";
-        let arg=grouped?atom():expression(3);
-        if(!grouped && peek()==="x")arg=binary("*",arg,expression(3));
+        let arg=grouped?atom(true):expression(3);
+        if(!grouped && peek()==="x")arg=combine("*",arg,expression(3));
+        if(view){
+          let base;
+          if(t==="sqrt")base="<msqrt>"+arg+"</msqrt>";
+          else if(t==="abs")base=row("<mo>|</mo>"+arg+"<mo>|</mo>");
+          else {
+            const name=t.replace(/^a(sin|cos|tan)$/,"arc$1");
+            const label='<mi mathvariant="normal">'+name+'</mi>';
+            return row((power?powerOf(label,power):label)+group(arg));
+          }
+          return power?powerOf(base,power):base;
+        }
         const [fn,df]=functions[t];
         const f=(x,c)=>{
           const [u,d]=arg(x,c);
@@ -82,13 +126,13 @@ window.CalculusCheck = (() => {
     }
     function expression(min){
       let left=atom();
-      while(peek() && peek()!==")"){
+      while(peek() && peek()!==")" && peek()!=="dx"){
         const op=peek(),rank={"+":1,"-":1,"*":2,"/":2,"^":3}[op];
         const prec=rank||2;
         if(prec<min)break;
         if(rank)take();
         else if(/^[.0-9]/.test(op)&&/^[.0-9]/.test(tokens[i-1]))fail("Separate the numbers with an operator.");
-        left=binary(rank?op:"*",left,expression(prec+(op==="^"?0:1)));
+        left=combine(rank?op:"*",left,expression(prec+(op==="^"?0:1)));
       }
       return left;
     }
@@ -145,18 +189,22 @@ window.CalculusCheck = (() => {
     const v=3.95*((i*Math.SQRT2)%1);
     probes.push(v,-v);
   }
-  function check(p,raw){
-    const rule=rules.get(p.id);
-    if(!rule)return null;
-    let input=String(raw??"").trim();
-    if(p.options && /^[a-d]$/i.test(input))return null;
-    if(!input)return invalid("Enter your answer first.");
+  function answerBody(rule,input){
     if(rule.line){
       const line=input.match(/^y\s*([+-])\s*(\d+(?:\.\d+)?)\s*=\s*(.+)$/i);
       input=line?"("+line[3]+")"+(line[1]==="-"?"+":"-")+line[2]:input.replace(/^y\s*=/i,"");
     }
     else if(rule.indefinite)input=input.replace(/^f\s*\(x\)\s*=/i,"");
     else input=input.replace(/^(?:[fy]\s*['′](?:\s*\([^()]*\))?|dy\s*\/\s*dx)\s*=/i,"");
+    return input;
+  }
+  function check(p,raw){
+    const rule=rules.get(p.id);
+    if(!rule)return null;
+    let input=String(raw??"").trim();
+    if(p.options && /^[a-d]$/i.test(input))return null;
+    if(!input)return invalid("Enter your answer first.");
+    input=answerBody(rule,input);
     let expr;
     try {expr=parse(input)} catch(error){return invalid(error.message)}
     if(expr.arbitrary&&!rule.indefinite)return wrong("This question asks for a specific result. Check the arbitrary constant.");
@@ -194,7 +242,83 @@ window.CalculusCheck = (() => {
   function help(p){
     const rule=rules.get(p.id);
     if(!rule)return "";
-    return '<details class="small"><summary>Automatic math check · input guide</summary><p>Use ^ for powers, * or juxtaposition for multiplication, and parentheses around function inputs and denominators. Examples include 2x, sin(x)^2, e^(2x), sqrt(x), ln|x| and pi/3. Use arcsin, arccos or arctan for inverse trig. Both log and ln mean natural log. '+(rule.indefinite?'Include + C. ':'')+(p.options?'You can enter an expression or select a letter. ':'')+'The checker tests values on the real domain. It does not prove identities or grade your written steps.</p></details>';
+    return '<details class="small"><summary>Automatic math check · input guide</summary><p>Type int(x^2) dx, int[0,1](x^2) dx or d/dx(sin(x)) in your work to preview operators. Submit an evaluated answer. Use ^ for powers, * or juxtaposition for multiplication, and parentheses around function inputs and denominators. Examples include 2x, sin(x)^2, e^(2x), sqrt(x), ln|x| and pi/3. Use arcsin, arccos or arctan for inverse trig. Both log and ln mean natural log. '+(rule.indefinite?'Include + C. ':'')+(p.options?'You can enter an expression or select a letter. ':'')+'The checker tests values on the real domain. It does not prove identities or grade your written steps.</p></details>';
   }
-  return {check,help,enabled:p=>rules.has(p.id)};
+  // Only fixed tags, allowlisted tokens and numeric literals reach the MathML.
+  function preview(raw,p,work=false){
+    const text=raw.trim(), rule=rules.get(p.id);
+    if(!text || (!work && p.options && /^[a-d]$/i.test(text)))return {html:"",note:""};
+    if(text.length>500)return {html:"",note:"Preview supports up to 500 characters per line."};
+    const view={};
+    try{
+      const input=rule&&!work?answerBody(rule,text):text;
+      const parts=work||!rule?input.split("="):[input];
+      if(parts.length>8)throw new Error("Split long calculations across lines.");
+      const body=parts.map(part=>parse(part,view).at).join("<mo>=</mo>");
+      let note="";
+      if(view.partial)note="Still typing · missing input or closing parenthesis";
+      else if(view.operator && !work && rule)note="Notation only · enter the evaluated result before submitting.";
+      else if(/\blog/i.test(text))note="log means natural log here.";
+      return {html:'<math display="block">'+body+'</math>',note};
+    }catch(error){
+      return {html:"",note:error.message};
+    }
+  }
+
+  const shortcuts=[
+    ["a/b","(",")/()","Fraction"],["xⁿ","^(",")","Power"],["√","sqrt(",")","Square root"],
+    ...["sin","cos","tan","ln","log"].map(name=>[name,name+"(",")",name]),
+    ["π","pi","","Pi"],["∫","int(",") dx","Integral"],["d/dx","d/dx(",")","Derivative"],
+    ["|x|","abs(",")","Absolute value"]
+  ];
+  function mount(p){
+    if(p?.subject!=="Calculus I")return;
+    const answer=document.getElementById("answer"),work=document.getElementById("work");
+    if(!answer?.insertAdjacentHTML || !work)return;
+    const tools=shortcuts.map(([label,,,name],i)=>
+      '<button type="button" title="'+name+'" aria-label="'+name+'" data-insert="'+i+'">'+label+'</button>').join("");
+    answer.closest(".answer-grid").insertAdjacentHTML("afterend",
+      '<section class="math-live" aria-label="Live math preview"><div class="math-tools" role="group" aria-label="Insert math">'+tools+
+      '</div><div class="math-display"><strong>Live preview</strong><div class="math-output" aria-live="polite" aria-atomic="true"></div><small></small></div></section>');
+    const panel=answer.closest("fieldset").querySelector(".math-live");
+    const output=panel.querySelector(".math-output"),note=panel.querySelector("small");
+    const label=panel.querySelector("strong");
+    let active=answer;
+    function update(field){
+      const writing=field===work;
+      active=field;
+      const value=field.value, pos=field.selectionStart;
+      const line=value.slice(0,pos).split("\n").pop()+value.slice(pos).split("\n")[0];
+      const result=preview(line,p,writing);
+      label.textContent=writing?"Live preview · current work line":"Live preview · answer";
+      output.innerHTML=result.html;
+      note.textContent=result.note||(!result.html?"Try sqrt(x), sin(x)^2 or 1/(1+x). Select text to wrap it with a tool.":"");
+      if(writing&&!result.html&&line.trim())note.textContent="Write freely or enter a math expression on its own line.";
+      if(pos===value.length)output.scrollLeft=output.scrollWidth;
+    }
+    for(const field of [answer,work]){
+      field.spellcheck=false;
+      field.setAttribute("autocapitalize","off");
+      field.setAttribute("autocorrect","off");
+      for(const event of ["focus","input","click","keyup","select"])
+        field.addEventListener(event,()=>update(field));
+    }
+    panel.addEventListener("click",event=>{
+      const index=event.target.dataset.insert;
+      if(index===undefined || active.matches(":disabled"))return;
+      const [,prefix,suffix]=shortcuts[index];
+      const start=active.selectionStart,end=active.selectionEnd;
+      const selected=active.value.slice(start,end);
+      const power=prefix==="^(" && selected;
+      const before=power?"("+selected+")^(":prefix;
+      const content=power||!suffix?"":selected;
+      active.setRangeText(before+content+suffix,start,end,"end");
+      const caret=start+before.length+content.length+(content?(index==="0"?3:suffix.length):0);
+      active.focus({preventScroll:true});
+      active.setSelectionRange(caret,caret);
+      active.dispatchEvent(new Event("input",{bubbles:true}));
+    });
+    update(answer);
+  }
+  return {check,help,mount,preview,enabled:p=>rules.has(p.id)};
 })();

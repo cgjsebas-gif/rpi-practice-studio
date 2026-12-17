@@ -1916,3 +1916,51 @@ h4,
 .paper-picker summary { padding: 10px 0; cursor: pointer; font-weight: 600; }
 .filters label { min-width: 0; }
 #library-results .problem-row { content-visibility: auto; contain-intrinsic-size: auto 175px; }
+
+/* Native typesetting inherits both study palettes. */
+.math-live {
+  margin: .7rem 0;
+  border: 1px solid var(--line);
+  border-radius: .85rem;
+  background: var(--panel);
+  overflow: hidden;
+  min-width: 0;
+}
+.math-tools {
+  display: grid;
+  grid-template-columns: repeat(6,minmax(0,1fr));
+  gap: .3rem;
+  padding: .55rem;
+}
+.math-tools button {
+  min-width: 0;
+  white-space: nowrap;
+  min-height: 2.55rem;
+  padding: .35rem .1rem;
+  font: 600 1rem Georgia, serif;
+  border-radius: .5rem;
+}
+.math-display {
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  padding: .65rem .9rem;
+  color: var(--ink);
+}
+.math-display strong {
+  display: block;
+  color: var(--accent);
+  font-size: .78rem;
+  letter-spacing: .025em;
+}
+.math-display small { display: block; color: var(--muted); margin-top: .3rem }
+.math-output { overflow-x: auto; max-width: 100%; contain: inline-size }
+.math-output math {
+  font-family: math, "Cambria Math", "STIX Two Math", serif;
+  font-size: 1.45rem;
+  width: max-content;
+  margin: .65rem auto;
+  color: inherit;
+}
+.math-output:empty, .math-display small:empty { display: none }
+
+@media (max-width: 420px) { .math-tools { grid-template-columns: repeat(4,minmax(0,1fr)); } }

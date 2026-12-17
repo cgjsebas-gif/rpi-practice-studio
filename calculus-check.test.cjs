@@ -62,3 +62,25 @@ check("C-7","y-2=(3/4)(x-1)","correct");
 check("A-17",String.raw`\frac{1}{2}\arctan\left(\frac{x}{2}\right)+C`,"correct");
 check("C-12","1/(x ln 3x)","correct");
 check("A-22","2x cos(x⁶)","correct");
+
+const previewMath=text=>c.CalculusCheck.preview(text,qs["A-17"]);
+for(const [id,value] of Object.entries(variants)){
+  const result=c.CalculusCheck.preview(value,qs[id]);
+  assert.match(result.html,/<math /,value);
+  assert.doesNotMatch(result.note,/Still typing/,value);
+}
+for(const [value,pattern] of [
+  ["sqrt(x^2+1)/2",/<mfrac><msqrt><mrow><msup>/],
+  ["1/2x",/<\/mfrac><mo>·<\/mo><mi>x/],
+  ["1/(2x)",/<mo>·<\/mo><mi>x.*<\/mfrac>/],
+  ["sin^2(x)",/<msup>.*sin/],["ln|x|",/<mo>\|/],
+  ["d/dx(sin(x))",/<mfrac>.*sin/],["int[0,pi/2](cos(x)) dx",/<msubsup>.*π.*cos/],
+  ["int x^2 dx",/<mo>∫/],["log(x)",/>log</]
+])assert.match(previewMath(value).html,pattern,value);
+for(const value of ["sqrt","cos(","x/","sin()","x^","d/dx","int","ln","log","1/(x+"]){
+  assert.match(previewMath(value).html,/□/,value);
+  assert.match(previewMath(value).note,/Still typing/);
+}
+for(const value of ["1)","<img src=x>","x".repeat(501),""])assert.equal(previewMath(value).html,"");
+for(const value of ["int(x) dx","d/dx(x)"])check("A-17",value,"invalid");
+console.log("PASS live notation, grouping, preview-only operators and incomplete expressions");
