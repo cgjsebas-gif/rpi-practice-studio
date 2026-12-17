@@ -60,6 +60,7 @@ for (const file of [
   "openchemlib.js",
   "molecules.js",
   "mechanisms.js",
+  "calculus-check.js",
   "engine.js",
   "diagrams.js",
   "orbit-core.js",
@@ -410,3 +411,23 @@ assert.equal(timed.responses[0].status,"self");
 assert(root.innerHTML.includes("Reveal worked solution"));
 assert.equal(c.state.drafts["cf-A-1"].answer,"prior answer");
 console.log("PASS Calculus final forms, graph coverage, filtering, draft isolation, timer, work and closed-book review");
+c.start(["cf-A-17"],"Guided practice");
+assert(root.innerHTML.includes("Automatic math check"));
+c.setDraft("answer","atan(x/2)/2");
+c.checkAnswer({preventDefault(){}});
+assert.equal(c.feedback.status,"incorrect");
+assert(root.innerHTML.includes("arbitrary constant"));
+c.setDraft("answer","C+arctan(x/2)/2");
+c.checkAnswer({preventDefault(){}});
+assert.equal(c.feedback.status,"correct");
+assert(!root.innerHTML.includes("Self-assessment rubric"));
+c.finish();
+c.start(["cf-C-10"],"Practice exam",120);
+c.setDraft("work","chain rule");
+c.setDraft("answer","-3cos(2x-1)sin(4x-2)");
+c.checkAnswer({preventDefault(){}});
+assert.equal(c.state.session.responses[0].status,"submitted");
+assert(!root.innerHTML.includes("matches the mathematical result"));
+c.finish();
+assert.equal(c.state.session.responses[0].status,"correct");
+console.log("PASS expression feedback and deferred equivalent-answer grading");

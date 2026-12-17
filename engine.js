@@ -136,6 +136,11 @@ const StudyEngine = (() => {
           };
     if (!String(raw).trim())
       return { status: "invalid", message: "Enter your own response first." };
+    if (typeof CalculusCheck !== "undefined" && CalculusCheck.enabled(p)) {
+      const result = CalculusCheck.check(p,raw);
+      if(result?.status) return result;
+      if(result) raw = result.numeric;
+    }
     if (p.kind === "rubric")
       return {
         status: "self",
