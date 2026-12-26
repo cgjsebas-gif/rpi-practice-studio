@@ -600,3 +600,10 @@
     grid-template-columns: repeat(7, minmax(0, 1fr));
   }
 }
+
+.heatmap, .consistency-card > *, .orbit-hud > * { min-width: 0 }
+.heat-cell { min-width: 0; min-height: 0; padding: 0 }
+.heat-cell:focus-visible { opacity: 1; outline-color: var(--ink) }
+.heat-cell.qualified { background: var(--accent); border-color: var(--ink) }
+.orbit-dialog, .orbitarium { overflow-wrap: anywhere }
+.orbitarium canvas { max-width: 100% }

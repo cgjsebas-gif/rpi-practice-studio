@@ -272,7 +272,7 @@ window.CalculusCheck = (() => {
     ["|x|","abs(",")","Absolute value"]
   ];
   function mount(p){
-    if(p?.subject!=="Calculus I")return;
+    if(p?.subject!=="Calculus I" && p?.tool!=="math")return;
     const answer=document.getElementById("answer"),work=document.getElementById("work");
     if(!answer?.insertAdjacentHTML || !work)return;
     const tools=shortcuts.map(([label,,,name],i)=>

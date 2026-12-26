@@ -241,7 +241,24 @@
         '"/>';
     return `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" shape-rendering="crispEdges">${r}</svg>`;
   }
+  function preferences(v={}){
+    v=v||{};
+    const now=new Date();
+    const text=q=>typeof q==="string"?q.slice(0,300):"";
+    return {
+      assignmentMode:v.assignmentMode==="calendar"?"calendar":"list",
+      assignmentQuery:text(v.assignmentQuery),
+      assignmentFilter:["complete","incomplete"].includes(v.assignmentFilter)?v.assignmentFilter:"all",
+      month:Number.isInteger(v.month)&&v.month>=0&&v.month<=11?v.month:now.getMonth(),
+      year:Number.isInteger(v.year)&&v.year>1900&&v.year<9999?v.year:now.getFullYear(),
+      mode:v.mode==="grid"?"grid":"solar",query:text(v.query),
+      timingFilter:["on-time","late","unknown"].includes(v.timingFilter)?v.timingFilter:"all",
+      page:Number.isInteger(v.page)&&v.page>=0?v.page:0,
+      paused:typeof v.paused==="boolean"?v.paused:undefined
+    };
+  }
   root.OrbitCore = {
+    preferences,
     themes,
     themeFor,
     hash,

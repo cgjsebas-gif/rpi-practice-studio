@@ -4,6 +4,7 @@ window.StudioRouter = (() => {
     "physics-1": "Physics I",
     "organic-chemistry-1": "Organic Chemistry I",
   };
+  for(const c of window.StudioCourses?.catalog.values()||[])courses[c.slug]=c.name;
   const pages = [
     "home",
     "learn",
@@ -46,14 +47,14 @@ window.StudioRouter = (() => {
   }
   function decode(hash) {
     if (!hash || hash === "#") return null;
-    if (!hash.startsWith("#/")) return null;
+    if (!hash.startsWith("#/")) return hash==="#content"?null:{page:"notfound"};
     const [path, search = ""] = hash.slice(1).split("?"),
       parts = path.split("/").filter(Boolean),
       q = new URLSearchParams(search);
     if (parts[0] === "course") {
       if (
         parts.length !== 3 ||
-        !courses[parts[1]] ||
+        !Object.hasOwn(courses,parts[1]) ||
         !["learn", "practice", "review"].includes(parts[2])
       )
         return { page: "notfound" };

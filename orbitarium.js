@@ -55,6 +55,7 @@ window.Orbitarium = (() => {
       removedCalendar = new Set(excluded.map((p) => p.key)).size;
       data = {
         version: 1,
+        preferences:s.preferences,
         planets: s.planets
           .map((p) => p && C.normalize(p, p.source, p.calendar))
           .filter(Boolean),
@@ -105,6 +106,14 @@ window.Orbitarium = (() => {
     assignmentFilter = "all",
     month = new Date().getMonth(),
     year = new Date().getFullYear();
+  const prefs=C.preferences(data.preferences);
+  ({assignmentMode,assignmentQuery,assignmentFilter,month,year,mode,query,timingFilter,page}=prefs);
+  paused=paused||!!prefs.paused;
+  function savePreferences(){
+    if(blocked)return;
+    data.preferences=C.preferences({assignmentMode,assignmentQuery,assignmentFilter,month,year,mode,query,timingFilter,page,paused});
+    StudioStorage.setItem(key,JSON.stringify(data));
+  }
   function reconcileTiming() {
     data.planets = data.planets.map(p => {
       const a = data.assignments.find(a => a.key === p.key);
@@ -863,27 +872,31 @@ window.Orbitarium = (() => {
     startMission,
     setCenter,
     editDates, lectureForm,
-    timingFilter: (v) => { timingFilter = ["all","on-time","late","unknown"].includes(v) ? v : "all"; page = 0; results(); },
+    timingFilter: (v) => { timingFilter = ["all","on-time","late","unknown"].includes(v) ? v : "all"; page = 0; savePreferences(); results(); },
     assignmentsView,
     assignmentMount: assignmentResults,
     assignmentForm,
     toggleAssignment,
     filterAssignments: (q) => {
       assignmentQuery = q;
+      savePreferences();
       assignmentResults();
     },
     statusFilter: (v) => {
       assignmentFilter = v;
+      savePreferences();
       assignmentResults();
     },
     assignmentMode: (v) => {
       assignmentMode = v;
+      savePreferences();
       render();
     },
     month: (d) => {
       const n = new Date(year, month + d, 1);
       year = n.getFullYear();
       month = n.getMonth();
+      savePreferences();
       assignmentResults();
     },
     calendarResults,
@@ -900,18 +913,22 @@ window.Orbitarium = (() => {
     search: (q) => {
       query = q;
       page = 0;
+      savePreferences();
       results();
     },
     page: (d) => {
       page = Math.max(0, page + d);
+      savePreferences();
       results();
     },
     mode: () => {
       mode = mode === "solar" ? "grid" : "solar";
+      savePreferences();
       render();
     },
     pause: () => {
       paused = !paused;
+      savePreferences();
       render();
     },
   };

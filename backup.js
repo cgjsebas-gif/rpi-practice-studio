@@ -51,6 +51,7 @@ window.StudioBackup = (() => {
       .filter(Boolean);
     return {
       version: 1,
+      preferences:OrbitCore.preferences(raw.preferences),
       planets: planets.filter(
         (p) => !assignments.some((a) => a.key === p.key && !a.completed),
       ),
@@ -115,6 +116,8 @@ window.StudioBackup = (() => {
         },
       };
     else throw Error("Choose a supported Studio or Orbitarium backup.");
+    if (!Object.keys(next.domains).some(k=>k!=="rpi-studio-theme"))
+      throw Error("This backup contains no study or Orbitarium data.");
     const allowed = [
       "rpi-studio-v1",
       "rpi-studio-v2",
@@ -148,6 +151,13 @@ window.StudioBackup = (() => {
           ),
         );
       }
+    }
+    // Older exports predate skills and streaks. Preserve absent domains.
+    const existing=StudioStorage.snapshot().domains;
+    for(const name of allowed){
+      if(name in next.domains || !(name in existing))continue;
+      if(name==="rpi-studio-v2" && "rpi-studio-v1" in next.domains)continue;
+      next.domains[name]=existing[name];
     }
     return next;
   }

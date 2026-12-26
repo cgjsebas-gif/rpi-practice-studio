@@ -1964,3 +1964,33 @@ h4,
 .math-output:empty, .math-display small:empty { display: none }
 
 @media (max-width: 420px) { .math-tools { grid-template-columns: repeat(4,minmax(0,1fr)); } }
+
+/* Bound oversized study artifacts to their own scrolling region. */
+#content, .question, .answer-fields, .hub-layout > *, .practice-layout > *, .topic-card { min-width: 0 }
+dialog { max-width: calc(100vw - 1.5rem); max-height: 90dvh; overflow: auto; overflow-wrap: anywhere }
+dialog textarea, .equation, .panel svg, .question canvas { max-width: 100% }
+.equation, .panel:has(> table), .solution, .help-content { overflow-x: auto }
+.choice-options button { min-width: 0; overflow-wrap: anywhere }
+
+math.stem {
+  display: inline math;
+  font: 1.17em math, "Cambria Math", serif;
+  color: inherit;
+  vertical-align: middle;
+  margin: .24em .1em;
+  max-width: 100%;
+}
+:where(.prompt,.choice-options button,.example,.preline,.problem-row,.help-content,.equation):has(math.stem) { overflow-x:auto; min-width:0 }
+.reaction-strip {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:center;
+  gap:1rem; padding:1rem; margin:1rem 0; border:1px solid var(--line);
+  background:var(--panel); border-radius:12px; text-align:center;
+}
+.reaction-strip > div { min-width:0; max-width:100%; flex:1 1 9rem }
+.reaction-strip .molecule-view svg { width:100%; height:auto; max-height:9rem }
+.reaction-step { display:grid; color:var(--ink); font-size:.94rem; gap:.25rem }
+.reaction-step svg { width:100%; color:var(--accent) }
+.reaction-strip b { font-size:1.7rem; color:var(--accent) }
+@media(max-width:540px){
+  .reaction-strip > div:first-child { flex-basis:100% }
+}

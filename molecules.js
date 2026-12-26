@@ -159,7 +159,7 @@ window.MoleculeStudio = (() => {
     }
   }
   function section(p, d, locked = false) {
-    if (p.subject !== "Organic Chemistry I" || p.kind === "mechanism")
+    if ((p.subject !== "Organic Chemistry I" && p.tool!=="chemistry") || p.kind === "mechanism")
       return "";
     const molecular = p.kind === "molecule",
       structures = decode(molecular ? d.answer : d.moleculeScratch);

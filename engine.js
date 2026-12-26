@@ -115,6 +115,12 @@ const StudyEngine = (() => {
       .replace(/[.,;:]$/, "")
       .replace(/\s+/g, " ");
   function grade(p, raw, unit) {
+    if(p.courseCode && p.kind==="choice"){
+      const choice=String(raw??"").trim().toUpperCase();
+      if(!p.options.some(o=>o.value===choice))return {status:"invalid",message:"Choose one of the four options."};
+      return p.answer.includes(choice)?{status:"correct",message:"Correct. Check your reasoning before moving on."}:
+        {status:"incorrect",message:"Revisit the conditions in the question or request a hint."};
+    }
     if(p.sourceId || (p.paper && p.kind==="choice")){
       const letter=String(raw??"").trim().toUpperCase();
       if(!p.options.includes(letter)) return {status:"invalid",message:"Select one of the listed choices."};
@@ -196,6 +202,9 @@ const StudyEngine = (() => {
       saved: [],
       crucial: [],
       drafts: {},
+      converter: {value:"1",from:"m",to:"cm"},
+      referenceQuery:"",
+      builder:{topics:[],mode:"Guided practice",difficulty:"All",count:10,minutes:0},
       notes: {},
       checks: {},
       topicBookmarks: [],
@@ -231,6 +240,17 @@ const StudyEngine = (() => {
       hs = new Set(hubIds),
       s = defaults(),
       str = (v, max = 20000) => (typeof v === "string" ? v.slice(0, max) : "");
+    const builder=raw.builder;
+    if(builder && typeof builder==="object"){
+      if(Array.isArray(builder.topics))s.builder.topics=builder.topics.filter(id=>hs.has(id));
+      if(builder.mode==="Practice exam")s.builder.mode=builder.mode;
+      if(["All","Core","Foundation","Integration"].includes(builder.difficulty))s.builder.difficulty=builder.difficulty;
+      if(Number.isInteger(builder.minutes)&&builder.minutes>=0&&builder.minutes<=240)s.builder.minutes=builder.minutes;
+      if(Number.isInteger(builder.count)&&builder.count>=1&&builder.count<=100)s.builder.count=builder.count;
+    }
+    s.referenceQuery=str(raw.referenceQuery,300);
+    if(raw.converter && Object.hasOwn(units,raw.converter.from) && Object.hasOwn(units,raw.converter.to))
+      s.converter={value:str(raw.converter.value,150),from:raw.converter.from,to:raw.converter.to};
     s.attempts = raw.attempts
       .filter(
         (a) =>
@@ -271,6 +291,7 @@ const StudyEngine = (() => {
           work: str(d.work),
           units: str(d.units, 30),
           scratchpad: str(d.scratchpad),
+          organization: Array.isArray(d.organization)?d.organization.slice(0,4).map(Boolean):[],
           moleculeScratch: str(d.moleculeScratch, 18000),
           mechanismScratch: str(d.mechanismScratch, 18000),
         };
@@ -317,6 +338,8 @@ const StudyEngine = (() => {
         "summary",
         "orbitarium",
         "assignments",
+        "skills",
+        "settings",
       ].includes(raw.route.page)
     )
       s.route = {
@@ -346,6 +369,13 @@ const StudyEngine = (() => {
         completed: !!z.completed,
         mode: str(z.mode, 30),
       };
+      if(z.calcDrafts!==undefined){
+        s.session.calcDrafts={};
+        for(const id of z.ids){
+          const d=z.calcDrafts?.[id];
+          if(d && typeof d==="object")s.session.calcDrafts[id]={answer:str(d.answer),work:str(d.work),units:""};
+        }
+      }
       for (const [i, a] of Object.entries(z.responses || {}))
         if (
           /^\d+$/.test(i) &&

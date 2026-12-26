@@ -306,3 +306,13 @@ const rewards={version:1,events:[{id:'mission:one',type:'mission',day:'2026-11-1
 const together=bc.window.StudioBackup.validate({version:3,domains:{'rpi-study-rewards-v1':JSON.stringify(rewards),'rpi-studio-v2':JSON.stringify(E.defaults())}});
 assert.deepEqual(JSON.parse(together.domains['rpi-study-rewards-v1']),rewards);assert.throws(()=>bc.window.StudioBackup.validate({version:3,domains:{'rpi-study-rewards-v1':'{"version":99,"events":[]}'}}));
 console.log('PASS rewards and progress roundtrip in one validated backup');
+assert.equal(R.decode("#/course/constructor/learn").page,"notfound");
+assert.throws(()=>bc.window.StudioBackup.validate({version:3,domains:{}}));
+const data22=E.defaults();
+data22.drafts.q0={organization:[true,false,true,false],scratchpad:"diagram notes"};
+data22.converter={value:"42",from:"km",to:"m"};
+data22.route={page:"skills"};
+const checked22=E.sanitize(data22,["q0"],[]);
+assert.equal(checked22.route.page,"skills");
+assert.equal(checked22.converter.value,"42");
+assert.equal(checked22.drafts.q0.organization[2],true);

@@ -203,7 +203,7 @@ window.MechanismStudio = (() => {
     }</svg>`;
   }
   function section(p, d, locked) {
-    if (p.subject !== "Organic Chemistry I") return "";
+    if ((p.subject !== "Organic Chemistry I" && p.tool!=="chemistry")) return "";
     if (p.kind !== "mechanism")
       return `<section class="mechanism-entry"><h3>Electron-flow scratchpad</h3><p>Draw curved arrows over your own structures, with separate steps for intermediates. Scratch arrows are saved locally, not graded.</p><button type="button" ${locked ? "disabled" : ""} onclick="openMechanism()">${d.mechanismScratch ? "Reopen" : "Open"} electron-arrow scratchpad</button></section>`;
     const data = decode(d.answer);

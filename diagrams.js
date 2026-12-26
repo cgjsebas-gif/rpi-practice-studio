@@ -1,3 +1,6 @@
+function diagramLabel(text){
+  return String(text).replaceAll("&","&amp;").replaceAll('"',"&quot;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+}
 function diagram(q) {
   if (!q.diagram) return "";
   let type = q.diagram,
@@ -82,10 +85,11 @@ function diagram(q) {
       txt(215, 90, labels[type] || "") +
       txt(215, 125, "Condensed structural formula");
   }
-  return `<div class="diagram"><svg viewBox="0 0 430 185" role="img" aria-label="${esc(q.prompt)}"><defs><marker id="arr" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6" fill="none" stroke="var(--diagram-ink)"/></marker></defs>${content}</svg></div>`;
+  return `<div class="diagram"><svg viewBox="0 0 430 185" role="img" aria-label="${diagramLabel(q.prompt)}"><defs><marker id="arr" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6" fill="none" stroke="var(--diagram-ink)"/></marker></defs>${content}</svg></div>`;
 }
 const oldDiagram = diagram;
 function visual(p) {
+  if(p.scheme)return schemeFigure(p.scheme);
   if (!p.diagram) return "";
   if (!["tank", "balance", "velocity", "reaction"].includes(p.diagram))
     return oldDiagram(p);
@@ -100,5 +104,14 @@ function visual(p) {
     s = `${line(55, 145, 390, 145)}${line(55, 145, 55, 20)}<path d="M55 115 L355 25 L355 145 L55 145Z" fill="currentColor" opacity=".1"/>${line(55, 115, 355, 25)}${text(30, 118, "2")}${text(30, 28, "8")}${text(55, 165, "0")}${text(355, 165, "3 s")}${text(165, 20, "Velocity (m/s)")}${text(225, 125, "Area = displacement")}`;
   if (p.diagram === "reaction")
     s = `${line(35, 155, 400, 155)}${line(35, 155, 35, 15)}<path d="M45 110 C80 110 85 40 110 40 S150 90 180 90 S235 10 265 10 S320 140 385 140" fill="none" stroke="currentColor" stroke-width="3"/>${text(70, 128, "R: 0")}${text(110, 30, "TS1: 40")}${text(180, 110, "I: 10")}${text(300, 27, "TS2: 60")}${text(365, 130, "P: −20")}${text(215, 178, "Reaction progress (schematic)")}${text(80, 16, "kJ/mol")}`;
-  return `<figure class="diagram"><svg viewBox="0 0 430 190" role="img" aria-label="${esc(p.prompt)}">${s}</svg><figcaption>${p.diagram === "reaction" ? "Schematic energy levels. Read each activation barrier from its preceding minimum." : p.diagram === "velocity" ? "Linear velocity change; time in seconds." : "Dashed boundary identifies the modeled system. Not to scale."}</figcaption></figure>`;
+  return `<figure class="diagram"><svg viewBox="0 0 430 190" role="img" aria-label="${diagramLabel(p.prompt)}">${s}</svg><figcaption>${p.diagram === "reaction" ? "Schematic energy levels. Read each activation barrier from its preceding minimum." : p.diagram === "velocity" ? "Linear velocity change; time in seconds." : "Dashed boundary identifies the modeled system. Not to scale."}</figcaption></figure>`;
+}
+
+function schemeFigure(s){
+  const safe=StudioStem.escape;
+  const molecule=s.smiles && window.MoleculeStudio?.svg?.(s.smiles,s.start);
+  return '<figure class="reaction-strip"><div>'+(molecule||"")+'<strong>'+safe(s.start)+'</strong></div>'+
+    '<div class="reaction-step"><span>'+safe(s.above)+'</span>'+
+    '<svg viewBox="0 0 150 16" role="img" aria-label="reacts to form"><path stroke="currentColor" stroke-width="2" fill="none" d="M2 8H147M136 2L147 8L136 14"/></svg>'+
+    '<span>'+safe(s.below)+'</span></div><b>?</b></figure>';
 }

@@ -16,7 +16,7 @@ const scopeObjectives = Object.fromEntries(
   hubs.map((h) => [
     h.id,
     {
-      title: h.title,
+      title: h.title, course:h.course, unit:h.unit,
       objectives: bank
         .filter((p) => p.hub === h.id)
         .map((p) => ({ id: p.id, label: p.objective })),

@@ -40,6 +40,7 @@ function bootStudio() {
             "'": "&#39;",
           })[c],
       );
+  const stem=window.StudioStem?.render||esc;
   const E = StudyEngine,
     problemIds = bank.map((p) => p.id),
     allProblemIds = [...problemIds,...archivedBank.map(p=>p.id)],
@@ -122,8 +123,12 @@ function bootStudio() {
     }
     persist();
     render();
-    window.scrollTo(0, 0);
-    $("main-heading")?.focus();
+    focusRoute();
+  }
+  function focusRoute(){
+    window.scrollTo(0,0);
+    const target=$("main-heading") || $("content");
+    if(target){ target.tabIndex=-1; target.focus({preventScroll:true}); }
   }
   function normalizeScope() {
     for (const [id, d] of Object.entries(state.drafts)) {
@@ -183,7 +188,7 @@ function bootStudio() {
     workMessage = "";
     persist();
     render();
-    window.scrollTo(0, 0);
+    focusRoute();
   }
   let pendingSessionStart = null;
   function cancelSessionStart() {
@@ -408,7 +413,7 @@ function bootStudio() {
       s.responses[s.index] = {
         ...s.responses[s.index],
         status: feedback.status,
-        ...(p.calcForm?{answer:a.answer,work:a.work}:{}),
+        ...((p.calcForm||p.courseCode)?{answer:a.answer,work:a.work}:{}),
         hints: s.responses[s.index]?.hints || [],
       };
     }
@@ -455,13 +460,13 @@ function bootStudio() {
   }
   function redemptionButton() {
     const ids = E.redemption(state.attempts).filter((id) =>
-      problemIds.includes(id),
+      problemIds.includes(id) && (state.filters.course==="All" || problem(id).subject===state.filters.course),
     );
     return `<button onclick="practiceRedemption()" ${ids.length ? "" : "disabled"}>Practice missed questions (${ids.length})</button>`;
   }
   function practiceRedemption() {
     const ids = E.redemption(state.attempts).filter((id) =>
-      problemIds.includes(id),
+      problemIds.includes(id) && (state.filters.course==="All" || problem(id).subject===state.filters.course),
     );
     if (ids.length) start(ids, "Redemption queue");
   }
@@ -492,7 +497,7 @@ function bootStudio() {
       d = document.createElement("dialog");
     d.className = "reference-drawer";
     d.setAttribute("aria-labelledby", "quick-reference-heading");
-    d.innerHTML = `<div class="dialog-top"><h2 id="quick-reference-heading">Quick reference / scratchpad</h2><button aria-label="Close quick reference">×</button></div><h3>${esc(h.title)}</h3><div class="equation">${esc(h.equation)}</div><p>${esc(h.variables)}</p><p>${esc(h.assumptions)}</p><ul>${h.terms.map((t) => `<li>${esc(t)}</li>`).join("")}</ul><label for="quick-scratch">Private scratchpad for this problem</label><textarea id="quick-scratch" rows="9" maxlength="20000">${esc(draft().scratchpad || "")}</textarea><p class="small">Saved locally. Closing this panel keeps your answer and session intact. Exam time continues while open.</p>`;
+    d.innerHTML = `<div class="dialog-top"><h2 id="quick-reference-heading">Quick reference / scratchpad</h2><button aria-label="Close quick reference">×</button></div><h3>${esc(h.title)}</h3><div class="equation">${stem(h.equation)}</div><p>${stem(h.variables)}</p><p>${stem(h.assumptions)}</p><ul>${h.terms.map((t) => `<li>${esc(t)}</li>`).join("")}</ul><label for="quick-scratch">Private scratchpad for this problem</label><textarea id="quick-scratch" rows="9" maxlength="20000">${esc(draft().scratchpad || "")}</textarea><p class="small">Saved locally. Closing this panel keeps your answer and session intact. Exam time continues while open.</p>`;
     document.body.append(d);
     d.querySelector("button").onclick = () => d.close();
     d.querySelector("textarea").oninput = (e) => {
@@ -538,12 +543,17 @@ function bootStudio() {
   }
   function card(h) {
     let st = E.stats(state.attempts, h.problems);
-    return `<article class="topic-card"><div class="eyebrow">${esc(h.course)} · ${esc(h.unit)}</div><h3><button class="text-link" onclick="go('hub','${h.id}')">${esc(h.title)} ↗</button></h3><p>${esc(h.overview)}</p><div class="card-foot"><span>${h.problems.length} questions · 2 examples</span><span>${st.unique} attempted</span></div>${masteryBar(h)}<span class="badge subtle">${sourceLabel(h)}</span></article>`;
+    return `<article class="topic-card"><div class="eyebrow">${esc(h.course)} · ${esc(h.unit)}</div><h3><button class="text-link" onclick="go('hub','${h.id}')">${esc(h.title)} ↗</button></h3><p>${stem(h.overview)}</p><div class="card-foot"><span>${h.problems.length} question${h.problems.length===1?"":"s"} · ${h.examples.length} example${h.examples.length===1?"":"s"}</span><span>${st.unique} attempted</span></div>${masteryBar(h)}<span class="badge subtle">${sourceLabel(h)}</span></article>`;
   }
   function render() {
     try {
       renderView();
-      if (window.__bootTimer) clearTimeout(window.__bootTimer);
+      if (window.__bootTimer!=null){
+        clearTimeout(window.__bootTimer);
+        window.__bootTimer=null;
+        window.removeEventListener("error",window.showBootRecovery);
+        window.removeEventListener("unhandledrejection",window.showBootRecovery);
+      }
     } catch (error) {
       studioFailure(error);
     }
@@ -571,7 +581,17 @@ function bootStudio() {
       ["orbitarium", "✦", "Orbitarium"],
     ];
     $("app").innerHTML =
-      `<a class="skip" href="#content">Skip to content</a><div class="shell"><aside class="sidebar"><a class="brand" href="#" onclick="go('home');return false"><span class="logo">∴</span><span>Practice Studio<small>RPI · LEARN WITH INTENTION</small></span></a><nav aria-label="Main navigation">${navs.filter(([p])=>!calculusExam() || !["reference","learn","coverage"].includes(p)).map(([p, i, t]) => `<button class="nav-item ${active === p || (p === "learn" && active === "hub") ? "active" : ""}" ${active === p ? 'aria-current="page"' : ""} onclick="go('${p}')"><span aria-hidden="true">${i}</span>${t}${p === "mistakes" && missedIds().length ? `<b>${missedIds().length}</b>` : ""}</button>`).join("")}</nav><div class="side-note"><strong>Guidance first, always.</strong><p>Your answer comes before the model solution. Choose how much help to reveal.</p></div><label class="theme-label" for="theme">Appearance</label><select id="theme" onchange="theme(this.value)">${["system", "light", "dark"].map((t) => `<option value="${t}" ${state.theme === t ? "selected" : ""}>${t[0].toUpperCase() + t.slice(1)}</option>`).join("")}</select><button onclick="openBackup()">Backup & restore</button><small id="storage-status">${esc(storageMessage || StudioStorage.status() || "Local save · not synced")}</small></aside><main id="content"><div class="topbar">${window.StudyConsistency?.pill() || ""}<span>PRACTICE STUDIO · ORBITARIUM EDITION</span><form class="search" onsubmit="event.preventDefault();searchQuery=this.elements.search.value;go('search')"><label class="sr-only" for="global-search">Search topics, equations and problems</label><input id="global-search" name="search" type="search" placeholder="Search topics, equations, problems…" value="${esc(searchQuery)}"><button aria-label="Search">↗</button></form></div>${pendingSessionStart ? `<section class="panel" role="region" aria-label="Replace active session"><h2>Replace the active session?</h2><p>Submitted attempts and saved drafts stay in your history. A running exam will be finished before starting the new session.</p><div class="actions"><button id="session-replace-confirm" onclick="confirmSessionStart()">Replace session</button><button onclick="cancelSessionStart()">Keep current session</button></div></section>` : ""}${storageMessage ? `<div class="alert">${esc(storageMessage)}</div>` : ""}${r.page === "notfound" ? empty("This study link is unavailable.", "Choose a course or return to the dashboard.", "Dashboard", "go('home')") : r.page === "skills" ? SkillStudio.view() : r.page === "assignments" ? Orbitarium.assignmentsView() : r.page === "orbitarium" ? Orbitarium.view() : r.page === "home" ? home() : r.page === "learn" ? learn() : r.page === "hub" ? hubPage(r.id) : r.page === "library" ? library() : r.page === "practice" ? practice() : r.page === "builder" ? builder() : r.page === "summary" ? summary() : r.page === "mistakes" ? mistakePage() : r.page === "bookmarks" ? bookmarks() : r.page === "reference" ? reference() : ["progress", "settings"].includes(r.page) ? progress() : r.page === "coverage" ? coverage() : searchPage()}<footer><span>Independent learning aid · ${bank.length} practice problems · ${hubs.length} hubs</span><span>Progress stored in this browser. Export a backup in Progress.</span></footer></main></div>`;
+      `<a class="skip" href="#content">Skip to content</a><div class="shell"><aside class="sidebar"><a class="brand" href="#" onclick="go('home');return false"><span class="logo">∴</span><span>Practice Studio<small>RPI · LEARN WITH INTENTION</small></span></a><nav aria-label="Main navigation">${navs.filter(([p])=>!calculusExam() || !["reference","learn","coverage"].includes(p)).map(([p, i, t]) => `<button class="nav-item ${active === p || (p === "learn" && active === "hub") ? "active" : ""}" ${active === p ? 'aria-current="page"' : ""} onclick="go('${p}')"><span aria-hidden="true">${i}</span>${t}${p === "mistakes" && missedIds().length ? `<b>${missedIds().length}</b>` : ""}</button>`).join("")}</nav><div class="side-note"><strong>Guidance first, always.</strong><p>Your answer comes before the model solution. Choose how much help to reveal.</p></div><label class="theme-label" for="theme">Appearance</label><select id="theme" onchange="theme(this.value)">${["system", "light", "dark"].map((t) => `<option value="${t}" ${state.theme === t ? "selected" : ""}>${t[0].toUpperCase() + t.slice(1)}</option>`).join("")}</select><button onclick="openBackup()">Backup & restore</button><small id="storage-status">${esc(storageMessage || StudioStorage.status() || "Local save · not synced")}</small></aside><main id="content"><div class="topbar">${window.StudyConsistency?.pill() || ""}<span>PRACTICE STUDIO · ORBITARIUM EDITION</span><form class="search" onsubmit="event.preventDefault();searchQuery=this.elements.search.value;go('search')"><label class="sr-only" for="global-search">Search topics, equations and problems</label><input id="global-search" name="search" type="search" placeholder="Search topics, equations, problems…" value="${esc(searchQuery)}"><button aria-label="Search">↗</button></form></div>${pendingSessionStart ? `<section class="panel" role="region" aria-label="Replace active session"><h2>Replace the active session?</h2><p>Submitted attempts and saved drafts stay in your history. A running exam will be finished before starting the new session.</p><div class="actions"><button id="session-replace-confirm" onclick="confirmSessionStart()">Replace session</button><button onclick="cancelSessionStart()">Keep current session</button></div></section>` : ""}${storageMessage ? `<div class="alert">${esc(storageMessage)}</div>` : ""}${r.page === "notfound" ? '<div class="alert" role="status">This study link is unavailable. Choose a course below.</div>'+home() : r.page === "skills" ? SkillStudio.view() : r.page === "assignments" ? Orbitarium.assignmentsView() : r.page === "orbitarium" ? Orbitarium.view() : r.page === "home" ? home() : r.page === "learn" ? learn() : r.page === "hub" ? hubPage(r.id) : r.page === "library" ? library() : r.page === "practice" ? practice() : r.page === "builder" ? builder() : r.page === "summary" ? summary() : r.page === "mistakes" ? mistakePage() : r.page === "bookmarks" ? bookmarks() : r.page === "reference" ? reference() : ["progress", "settings"].includes(r.page) ? progress() : r.page === "coverage" ? coverage() : searchPage()}<footer><span>Independent learning aid · ${bank.length} practice problems · ${hubs.length} hubs</span><span>Progress stored in this browser. Export a backup in Progress.</span></footer></main></div>`;
+    if(r.page==="builder" && $("session-mode")){
+      const form=$("session-mode").form;
+      for(const key of ["mode","difficulty","count","minutes"])$("session-"+key).value=state.builder[key];
+      form.onchange=()=>{
+        const topics=[...form.querySelectorAll("[name=session-topic]:checked")].map(el=>el.value);
+        state.builder={topics,mode:$("session-mode").value,difficulty:$("session-difficulty").value,
+          count:Number($("session-count").value),minutes:Number($("session-minutes").value)};
+        persist();
+      };
+    }
     if (r.page === "practice") window.CalculusCheck?.mount?.(current());
     window.PhysicsFinals?.mount();
     tick();
@@ -581,7 +601,7 @@ function bootStudio() {
   function home() {
     let total = E.stats(state.attempts, problemIds),
       recent = state.visited.map(hub).filter(Boolean);
-    return `${heading("A connected learning workspace", "Understand it. Work it through.", "Learn the idea, make an attempt, then ask for just the help you need.")}<section class="hero"><div><span class="eyebrow">YOUR NEXT STEP</span><h2>${state.session && !state.session.completed ? "Pick up where you left off." : "Start with one good question."}</h2><p>${state.session && !state.session.completed ? `${esc(state.session.mode)} · question ${state.session.index + 1} of ${state.session.ids.length}. Your place is saved.` : "Explore a learning hub or build a focused practice session from your courses."}</p><div class="actions"><button class="primary" onclick="resume()">Continue studying →</button><button onclick="go('learn')">Explore learning hubs</button></div></div><div class="hero-art" aria-hidden="true"><span>LEARN</span><i>↓</i><span>REASON</span><i>↓</i><span>REFLECT</span></div></section><div class="stat-grid"><div><b>${total.unique}</b><span>Distinct problems attempted</span></div><div><b>${total.correct}</b><span>Correct attempts · includes self-assessment</span></div><div><b>${missedIds().length}</b><span>Problems with missed attempts</span></div><div><b>${state.visited.length}</b><span>Recently viewed hubs · not mastery</span></div></div><div class="section-title"><h2>Your courses</h2><button class="text-link" onclick="go('coverage')">See coverage & gaps →</button></div><div class="course-grid">${courses.map((c, i) => `<button class="course-card" onclick="changeCourse('${c}',true);go('learn')"><span class="course-icon">${["ƒ′", "↗", "⌬", "✺", "⚗"][i]}</span><h3>${c}</h3><p>${hubs.filter((h) => h.course === c).length} hubs · ${bank.filter((p) => p.subject === c).length} questions</p><span>Open course →</span></button>`).join("")}</div>${recent.length ? `<h2>Recently viewed</h2><div class="topic-grid">${recent.slice(0, 3).map(card).join("")}</div>` : ""}<div class="notice"><strong>Practice and past exams.</strong><p>Calculus I, Physics I and Organic Chemistry I. Authored practice covers standard introductory topics, with public OpenStax references. This is not a prediction of your next exam.</p></div>`;
+    return `${heading("A connected learning workspace", "Understand it. Work it through.", "Learn the idea, make an attempt, then ask for just the help you need.")}<section class="hero"><div><span class="eyebrow">YOUR NEXT STEP</span><h2>${state.session && !state.session.completed ? "Pick up where you left off." : "Start with one good question."}</h2><p>${state.session && !state.session.completed ? `${esc(state.session.mode)} · question ${state.session.index + 1} of ${state.session.ids.length}. Your place is saved.` : "Explore a learning hub or build a focused practice session from your courses."}</p><div class="actions"><button class="primary" onclick="resume()">Continue studying →</button><button onclick="go('learn')">Explore learning hubs</button></div></div><div class="hero-art" aria-hidden="true"><span>LEARN</span><i>↓</i><span>REASON</span><i>↓</i><span>REFLECT</span></div></section><div class="stat-grid"><div><b>${total.unique}</b><span>Distinct problems attempted</span></div><div><b>${total.correct}</b><span>Correct attempts · includes self-assessment</span></div><div><b>${missedIds().length}</b><span>Problems with missed attempts</span></div><div><b>${state.visited.length}</b><span>Recently viewed hubs · not mastery</span></div></div><div class="section-title"><h2>Your courses</h2><button class="text-link" onclick="go('coverage')">See coverage & gaps →</button></div><div class="course-grid">${courses.map((c, i) => `<button class="course-card" onclick="changeCourse('${c}',true);go('learn')"><span class="course-icon">${esc(window.StudioCourses?.catalog.get(c)?.icon||["ƒ′","↗","⌬"][i]||"◇")}</span><h3>${esc(c)}</h3><p>${esc(window.StudioCourses?.catalog.get(c)?.code||"")}</p><p>${hubs.filter((h) => h.course === c).length} hubs · ${bank.filter((p) => p.subject === c).length} questions</p><span>Open course →</span></button>`).join("")}</div>${recent.length ? `<h2>Recently viewed</h2><div class="topic-grid">${recent.slice(0, 3).map(card).join("")}</div>` : ""}<div class="notice"><strong>Practice and past exams.</strong><p>${courses.map(esc).join(' · ')}. Original practice is labeled separately from past papers. This is not a prediction of your next exam.</p></div>`;
   }
   function courseFilter(fn) {
     return `<label>Course<select onchange="changeCourse(this.value);${fn}"><option>All</option>${courses.map((c) => `<option ${state.filters.course === c ? "selected" : ""}>${c}</option>`).join("")}</select></label>`;
@@ -604,7 +624,7 @@ function bootStudio() {
     let h = hub(id);
     if (!h)
       return `<p>Topic not found.</p><button onclick="go('learn')">Return to directory</button>`;
-    return `<div class="breadcrumbs"><button onclick="go('learn')">Courses</button><span>/ ${esc(h.course)} / ${esc(h.unit)}</span></div>${heading(sourceLabel(h), h.title, h.overview)}<div class="actions no-print"><button class="primary" onclick="startTopic('${id}')">Practice this topic (${h.problems.length}) →</button><button onclick="browseTopic('${id}')">Browse by type</button>${state.session && !state.session.completed ? '<button onclick="resume()">Return to active question</button>' : ""}<button onclick="toggle('topicBookmarks','${id}')" aria-pressed="${state.topicBookmarks.includes(id)}">${state.topicBookmarks.includes(id) ? "★ Bookmarked" : "☆ Bookmark explanation"}</button><button onclick="window.print()">Print review sheet</button></div>${topicTypes(h)}<div class="hub-layout"><article><section class="panel"><h2>The quick rundown</h2><p>${esc(h.overview)}</p><h3>What you’ll learn</h3><ul>${h.objectives.map((x) => `<li>${esc(x)}</li>`).join("")}</ul><details open><summary>Understand the reasoning</summary><p>${esc(h.detail)}</p></details><h3>Mathematical / conceptual reference</h3><div class="equation" tabindex="0">${esc(h.equation)}</div><p>${esc(h.variables)}</p><h4>Assumptions & limits</h4><p>${esc(h.assumptions)}</p><h4>Engineering / study connection</h4><p>${esc(h.application)}</p>${sourceInfo(h)}</section>${interactive(h)}<section class="panel"><h2>Worked examples</h2><p class="muted">Study the setup first. Each final walkthrough opens only when you ask.</p>${h.examples.map((id, i) => example(problem(id), i)).join("")}</section><section class="panel"><h2>Review & readiness</h2><h3>Common mistakes</h3><ul>${h.mistakes.map((s) => `<li>${esc(s)}</li>`).join("")}</ul><h3>Conceptual self-check</h3><p>Explain: ${esc(h.objectives[0].toLowerCase())}. What assumption would make your method stop applying?</p><h3>Readiness checklist</h3><p class="small muted">Your own check-in, not an automatic mastery rating.</p>${h.objectives.map((s, i) => `<label class="check"><input type="checkbox" ${(state.checks[id] || [])[i] ? "checked" : ""} onchange="state.checks['${id}']??=[];state.checks['${id}'][${i}]=this.checked;persist()">I can ${esc(s.toLowerCase())} without looking.</label>`).join("")}<div class="actions"><button class="primary" onclick="startTopic('${id}')">Test my understanding</button></div></section></article><aside><section class="panel"><h3>Build on what you know</h3>${h.prereqs.length ? h.prereqs.map((x) => `<button class="list-link" onclick="go('hub','${x}')">${esc(hub(x)?.title || x)} →</button>`).join("") : "<p>No earlier hub required. Basic algebra or careful reading is enough to start.</p>"}<h3>Connect what comes next</h3>${h.next.length ? h.next.map((x) => `<button class="list-link" onclick="go('hub','${x}')">${esc(hub(x).title)} →</button>`).join("") : "<p>Try mixed review to connect this topic with others.</p>"}</section><section class="panel"><h3>Vocabulary</h3>${h.terms
+    return `<div class="breadcrumbs"><button onclick="go('learn')">Courses</button><span>/ ${esc(h.course)} / ${esc(h.unit)}</span></div>${heading(sourceLabel(h), h.title, h.overview)}<div class="actions no-print"><button class="primary" onclick="startTopic('${id}')">Practice this topic (${h.problems.length}) →</button><button onclick="browseTopic('${id}')">Browse by type</button>${state.session && !state.session.completed ? '<button onclick="resume()">Return to active question</button>' : ""}<button onclick="toggle('topicBookmarks','${id}')" aria-pressed="${state.topicBookmarks.includes(id)}">${state.topicBookmarks.includes(id) ? "★ Bookmarked" : "☆ Bookmark explanation"}</button><button onclick="window.print()">Print review sheet</button></div>${topicTypes(h)}<div class="hub-layout"><article><section class="panel"><h2>The quick rundown</h2><p>${stem(h.overview)}</p><h3>What you’ll learn</h3><ul>${h.objectives.map((x) => `<li>${esc(x)}</li>`).join("")}</ul><details open><summary>Understand the reasoning</summary><p>${stem(h.detail)}</p></details><h3>Mathematical / conceptual reference</h3><div class="equation" tabindex="0">${stem(h.equation)}</div><p>${stem(h.variables)}</p><h4>Assumptions & limits</h4><p>${stem(h.assumptions)}</p><h4>Engineering / study connection</h4><p>${esc(h.application)}</p>${sourceInfo(h)}</section>${interactive(h)}<section class="panel"><h2>Worked examples</h2><p class="muted">Study the setup first. Each final walkthrough opens only when you ask.</p>${h.examples.map((id, i) => example(problem(id), i)).join("")}</section><section class="panel"><h2>Review & readiness</h2><h3>Common mistakes</h3><ul>${h.mistakes.map((s) => `<li>${esc(s)}</li>`).join("")}</ul><h3>Conceptual self-check</h3><p>Explain: ${esc(h.objectives[0].toLowerCase())}. What assumption would make your method stop applying?</p><h3>Readiness checklist</h3><p class="small muted">Your own check-in, not an automatic mastery rating.</p>${h.objectives.map((s, i) => `<label class="check"><input type="checkbox" ${(state.checks[id] || [])[i] ? "checked" : ""} onchange="state.checks['${id}']??=[];state.checks['${id}'][${i}]=this.checked;persist()">I can ${esc(s.toLowerCase())} without looking.</label>`).join("")}<div class="actions"><button class="primary" onclick="startTopic('${id}')">Test my understanding</button></div></section></article><aside><section class="panel"><h3>Build on what you know</h3>${h.prereqs.length ? h.prereqs.map((x) => `<button class="list-link" onclick="go('hub','${x}')">${esc(hub(x)?.title || x)} →</button>`).join("") : "<p>No earlier hub required. Basic algebra or careful reading is enough to start.</p>"}<h3>Connect what comes next</h3>${h.next.length ? h.next.map((x) => `<button class="list-link" onclick="go('hub','${x}')">${esc(hub(x).title)} →</button>`).join("") : "<p>Try mixed review to connect this topic with others.</p>"}</section><section class="panel"><h3>Vocabulary</h3>${h.terms
       .map((t) => {
         let [a, ...b] = t.split(":");
         return `<p><strong>${esc(a)}</strong><br>${esc(b.join(":"))}</p>`;
@@ -614,12 +634,13 @@ function bootStudio() {
       )}</section><section class="panel"><label for="topic-note"><h3>Your notes</h3></label><textarea id="topic-note" rows="7" placeholder="A question, a connection, or a mistake to remember…" oninput="state.notes['${id}']=this.value;persist()">${esc(state.notes[id] || "")}</textarea><p class="small muted">Private to this browser. Included in your exported backup.</p></section></aside></div>`;
   }
   function example(p, i) {
-    return `<article class="example"><span class="eyebrow">EXAMPLE ${i + 1} · ${esc(p.difficulty)}</span><h3>${esc(p.title)}</h3><p>${p.calcForm?CalculusFinals.math(p.prompt):esc(p.prompt)}</p>${safeVisual(p)}<dl><dt>Given & required</dt><dd>The stated values and conditions above define the problem; solve only for the requested result.</dd><dt>Assumptions</dt><dd>${esc(hub(p.hub).assumptions)}</dd><dt>Principle & symbolic setup</dt><dd>${esc(p.setup)}</dd></dl><button onclick="revealedExamples.has('${p.id}')?revealedExamples.delete('${p.id}'):revealedExamples.add('${p.id}');render()">${revealedExamples.has(p.id) ? "Hide walkthrough" : "Reveal worked solution"}</button>${revealedExamples.has(p.id) ? `<div class="solution"><h4>Calculation / reasoning and result</h4><p class="preline">${p.calcForm ? CalculusFinals.solution(p) : esc(p.solution)}</p><h4>Check & interpret</h4><p>${p.kind === "number" ? `Requested units: ${esc(p.units || "dimensionless")}. Compare signs, dimensional consistency and physical bounds with the setup. ${esc(checkNote(p))}` : "Check the definition and its conditions against each part of the prompt; a correct label should be supported by reasoning."}</p><h4>Common mistake to avoid</h4><p>${esc(hub(p.hub).mistakes[0])}</p></div>` : ""}<button class="text-link" onclick="openProblem('${p.id}')">Try this problem yourself →</button></article>`;
+    return `<article class="example"><span class="eyebrow">EXAMPLE ${i + 1} · ${esc(p.difficulty)}</span><h3>${esc(p.title)}</h3><p>${p.calcForm?CalculusFinals.math(p.prompt):stem(p.prompt)}</p>${safeVisual(p)}<dl><dt>Given & required</dt><dd>The stated values and conditions above define the problem; solve only for the requested result.</dd><dt>Assumptions</dt><dd>${esc(hub(p.hub).assumptions)}</dd><dt>Principle & symbolic setup</dt><dd>${stem(p.setup)}</dd></dl><button onclick="revealedExamples.has('${p.id}')?revealedExamples.delete('${p.id}'):revealedExamples.add('${p.id}');render()">${revealedExamples.has(p.id) ? "Hide walkthrough" : "Reveal worked solution"}</button>${revealedExamples.has(p.id) ? `<div class="solution"><h4>Calculation / reasoning and result</h4><p class="preline">${p.calcForm ? CalculusFinals.solution(p) : stem(p.solution)}</p><h4>Check & interpret</h4><p>${p.kind === "number" ? `Requested units: ${esc(p.units || "dimensionless")}. Compare signs, dimensional consistency and physical bounds with the setup. ${esc(checkNote(p))}` : "Check the definition and its conditions against each part of the prompt; a correct label should be supported by reasoning."}</p><h4>Common mistake to avoid</h4><p>${stem(hub(p.hub).mistakes[0])}</p></div>` : ""}<button class="text-link" onclick="openProblem('${p.id}')">Try this problem yourself →</button></article>`;
   }
   function checkNote(p) {
+    if(p.courseCode)return p.calculate;
     if(p.calcForm)return p.rubric[0];
     if(p.sourceId) return "Compare your reasoning with the source explanation and check the units.";
-    if (p.subject === "Organic Chemistry I")
+    if (p.subject === "Organic Chemistry I"||p.tool==="chemistry")
       return "Check carbon count, formal charges, valence and the stated stereochemical requirements. Structure correctness and explanation quality are separate checks.";
     if (p.hub === "energy")
       return "Kinetic and Hookean spring energies must be nonnegative; work and potential differences can have either sign.";
@@ -713,7 +734,7 @@ function bootStudio() {
     return pool(f).filter(p=>quickMatch(p) &&
       (f.difficulty==="All" || p.difficulty===f.difficulty) &&
       (f.type==="All" || p.type===f.type) &&
-      terms.every(t=>[p.title,p.prompt,p.topic,p.subject,p.subtopic,p.keywords,p.id,p.type,hub(p.hub)?.title].join(" ").toLowerCase().includes(t)))
+      terms.every(t=>[p.title,p.prompt,p.topic,p.subject,p.subtopic,p.keywords,p.courseCode,p.id,p.type,hub(p.hub)?.title].join(" ").toLowerCase().includes(t)))
       .sort((a,b)=>a.subject.localeCompare(b.subject)||a.hub.localeCompare(b.hub)||a.type.localeCompare(b.type));
   }
   function startFiltered(){
@@ -724,7 +745,7 @@ function bootStudio() {
     else refreshFilters();
   }
   function problemRow(p) {
-    return `<article class="problem-row"><div><div class="eyebrow">${esc(p.subject)} / ${esc(hub(p.hub).title)}</div><h3>${esc(p.title)}</h3><p>${p.calcForm?CalculusFinals.math(p.prompt):esc(p.prompt)}</p><div class="tags"><span>${esc(p.difficulty)}</span><span>${esc(p.type)}</span>${(p.paper||p.calcForm)?"<span>Final prep</span>":p.sourceId?"<span>Back exam</span>":""}<span>~${p.minutes} min</span>${state.crucial.includes(p.id) ? "<span>⚑ Crucial</span>" : ""}</div></div><button onclick="openProblem('${p.id}')">Practice →</button></article>`;
+    return `<article class="problem-row"><div><div class="eyebrow">${esc(p.subject)} / ${esc(hub(p.hub).title)}</div><h3>${esc(p.title)}</h3><p>${p.calcForm?CalculusFinals.math(p.prompt):stem(p.prompt)}</p><div class="tags"><span>${esc(p.difficulty)}</span><span>${esc(p.type)}</span>${(p.paper||p.calcForm)?"<span>Final prep</span>":p.sourceId?"<span>Back exam</span>":""}<span>~${p.minutes} min</span>${state.crucial.includes(p.id) ? "<span>⚑ Crucial</span>" : ""}</div></div><button onclick="openProblem('${p.id}')">Practice →</button></article>`;
   }
   function library() {
     normalizeFilters();
@@ -760,9 +781,10 @@ function bootStudio() {
   function practice() {
     if (state.session?.completed) {
       const p = current();
-      return `${heading("SAVED QUESTION", p.title, "Your completed session remains saved. Start a new practice attempt when you are ready.")}<section class="panel"><p>${p.calcForm?CalculusFinals.math(p.prompt):esc(p.prompt)}</p>${safeVisual(p)}<button class="primary" onclick="openProblem('${p.id}')">Start new practice</button><button onclick="go('summary')">Return to session results</button></section>`;
+      return `${heading("SAVED QUESTION", p.title, "Your completed session remains saved. Start a new practice attempt when you are ready.")}<section class="panel"><p>${p.calcForm?CalculusFinals.math(p.prompt):stem(p.prompt)}</p>${safeVisual(p)}<button class="primary" onclick="openProblem('${p.id}')">Start new practice</button><button onclick="go('summary')">Return to session results</button></section>`;
     }
 
+    workChecks=[...(draft().organization||[])];
     if(current().sourceId && !current().q) return safeVisual(current());
     let p = current(),
       s = state.session,
@@ -773,13 +795,13 @@ function bootStudio() {
       h = hub(p.hub),
       attempted = state.attempts.some((a) => a.id === p.id),
       units = p.units;
-    return `<div class="breadcrumbs"><button onclick="go('library')">Practice library</button><span>/ ${esc(p.subject)} / ${esc(h.title)}</span></div><div class="session-strip"><span>${esc(s?.mode || "Guided practice")} · ${s ? `${s.index + 1} / ${s.ids.length}` : "1 / 1"}</span><span id="timer" role="timer" aria-label="Time remaining"></span>${calculusExam()?"<span>Closed book</span>":'<button onclick="openQuickReference()">Quick reference / scratchpad</button>'}<button onclick="finish()">Finish & review</button><button onclick="go('library')">Save & leave <kbd>Esc</kbd></button></div><p class="shortcut-note">Outside text fields: <kbd>Enter</kbd> check / continue · <kbd>H</kbd> hint · <kbd>R</kbd> flag · <kbd>Esc</kbd> leave · 1–5 select choices when available</p><div class="practice-layout"><article class="panel question"><div class="question-top"><span class="badge">${esc(p.difficulty)} · ${esc(p.type)} · ~${p.minutes} min</span><button aria-pressed="${state.saved.includes(p.id)}" onclick="toggle('saved','${p.id}')">${state.saved.includes(p.id) ? "★ Saved" : "☆ Save"}</button></div><h1 id="main-heading" tabindex="-1">${esc(p.title)}</h1><p class="prompt">${p.calcForm?CalculusFinals.math(p.prompt):esc(p.prompt)}</p>${safeVisual(p)}<details><summary>Learning objective, prerequisites & source</summary><p><strong>Objective:</strong> ${esc(p.objective)}</p><p><strong>Prerequisites:</strong> ${esc(h.prereqs.map((x) => hub(x)?.title).join(", ") || "Basic algebra or careful reading")}</p><p><strong>Subtopic:</strong> ${esc(p.subtopic)}</p><p class="small">${esc(p.source)}</p></details>${window.MoleculeStudio?.section(p, d, isExam() && s.responses[s.index]?.status === "submitted") || ""}${window.MechanismStudio?.section(p, d, isExam() && s.responses[s.index]?.status === "submitted") || ""}<form onsubmit="checkAnswer(event)"><fieldset class="answer-fields" ${isExam() && s.responses[s.index]?.status === "submitted" ? "disabled" : ""}><label for="work">${p.calcForm ? "Show your work" : p.subject === "Physics I" ? "Organized working" : "Your reasoning / scratch work"}</label><textarea id="work" class="working" rows="4" placeholder="${p.calcForm ? "Write your steps here or record that you worked on paper." : "Given → assumptions → principle → symbolic setup → calculation → check"}" oninput="setDraft('work',this.value)">${esc(d.work)}</textarea>${p.calcForm?`<p class="small">${esc(p.rubric[0])} ${p.kind==="rubric"?"Compare your reasoning after submission.":"Your final answer is checked automatically."}</p>`:""}${p.subject === "Physics I" ? `<details class="workcheck"><summary>Physics organization check</summary>${["Define the system and given quantities with units", "Draw relevant forces / axes or a system boundary", "State the principle and symbolic equation", "Check dimensions, sign and physical reasonableness"].map((t, i) => `<label class="check"><input type="checkbox" ${workChecks[i] ? "checked" : ""} onchange="workChecks[${i}]=this.checked">${t}</label>`).join("")}<button type="button" onclick="checkWork()">Check organization</button><p id="work-message" role="status">${esc(workMessage)}</p><p class="small muted">A checklist checks your organization, not the correctness of your derivation.</p></details>` : ""}${
+    return `<div class="breadcrumbs"><button onclick="go('library')">Practice library</button><span>/ ${esc(p.subject)} / ${esc(h.title)}</span></div><div class="session-strip"><span>${esc(s?.mode || "Guided practice")} · ${s ? `${s.index + 1} / ${s.ids.length}` : "1 / 1"}</span><span id="timer" role="timer" aria-label="Time remaining"></span>${calculusExam()?"<span>Closed book</span>":'<button onclick="openQuickReference()">Quick reference / scratchpad</button>'}<button onclick="finish()">Finish & review</button><button onclick="go('library')">Save & leave <kbd>Esc</kbd></button></div><p class="shortcut-note">Outside text fields: <kbd>Enter</kbd> check / continue · <kbd>H</kbd> hint · <kbd>R</kbd> flag · <kbd>Esc</kbd> leave · 1–5 select choices when available</p><div class="practice-layout"><article class="panel question"><div class="question-top"><span class="badge">${esc(p.difficulty)} · ${esc(p.type)} · ~${p.minutes} min</span><button aria-pressed="${state.saved.includes(p.id)}" onclick="toggle('saved','${p.id}')">${state.saved.includes(p.id) ? "★ Saved" : "☆ Save"}</button></div><h1 id="main-heading" tabindex="-1">${esc(p.title)}</h1><p class="prompt">${p.calcForm?CalculusFinals.math(p.prompt):stem(p.prompt)}</p>${safeVisual(p)}<details><summary>Learning objective, prerequisites & source</summary><p><strong>Objective:</strong> ${stem(p.objective)}</p><p><strong>Prerequisites:</strong> ${esc(h.prereqs.map((x) => hub(x)?.title).join(", ") || "Basic algebra or careful reading")}</p><p><strong>Subtopic:</strong> ${esc(p.subtopic)}</p><p class="small">${esc(p.source)}</p></details>${window.MoleculeStudio?.section(p, d, isExam() && s.responses[s.index]?.status === "submitted") || ""}${window.MechanismStudio?.section(p, d, isExam() && s.responses[s.index]?.status === "submitted") || ""}<form onsubmit="checkAnswer(event)"><fieldset class="answer-fields" ${isExam() && s.responses[s.index]?.status === "submitted" ? "disabled" : ""}><label for="work">${p.calcForm ? "Show your work" : p.subject === "Physics I" ? "Organized working" : "Your reasoning / scratch work"}</label><textarea id="work" class="working" rows="4" placeholder="${p.calcForm ? "Write your steps here or record that you worked on paper." : "Given → assumptions → principle → symbolic setup → calculation → check"}" oninput="setDraft('work',this.value)">${esc(d.work)}</textarea>${p.calcForm?`<p class="small">${esc(p.rubric[0])} ${p.kind==="rubric"?"Compare your reasoning after submission.":"Your final answer is checked automatically."}</p>`:""}${p.subject === "Physics I" ? `<details class="workcheck"><summary>Physics organization check</summary>${["Define the system and given quantities with units", "Draw relevant forces / axes or a system boundary", "State the principle and symbolic equation", "Check dimensions, sign and physical reasonableness"].map((t, i) => `<label class="check"><input type="checkbox" ${workChecks[i] ? "checked" : ""} onchange="workChecks[${i}]=this.checked;setDraft('organization',workChecks.slice())">${t}</label>`).join("")}<button type="button" onclick="checkWork()">Check organization</button><p id="work-message" role="status">${esc(workMessage)}</p><p class="small muted">A checklist checks your organization, not the correctness of your derivation.</p></details>` : ""}${
       Array.isArray(p.options)
         ? `<div class="choice-options ${p.sourceId ? "exam-options" : ""}" role="group" aria-label="Answer choices">${p.options
             .slice(0, 5)
             .map(
               (o, i) =>
-                `<button type="button" data-answer-option onclick="chooseOption(${i})" aria-pressed="${d.answer === String(o.value ?? o)}"><kbd>${i + 1}</kbd> ${esc(o.label ?? o)} ${p.sourceId ? PhysicsFinals.option(p,i) : ""}</button>`,
+                `<button type="button" data-answer-option onclick="chooseOption(${i})" aria-pressed="${d.answer === String(o.value ?? o)}"><kbd>${i + 1}</kbd> ${stem(o.label ?? o)} ${p.sourceId ? PhysicsFinals.option(p,i) : ""}</button>`,
             )
             .join("")}</div>`
         : ""
@@ -809,7 +831,7 @@ function bootStudio() {
       )
       .join(
         "",
-      )}${!attempted && !isExam() ? '<p class="small muted">Submit your own attempt to unlock the full solution.</p>' : ""}${help ? `<div class="help-content ${help === "solution" ? "solution" : ""}" role="status"><h3>${help === "solution" ? (p.paper ? "Answer key" : "Worked solution") : "Guidance"}</h3><p class="preline">${p.calcForm && help==="solution" ? CalculusFinals.solution(p) : esc(p[help])}</p>${help === "solution" ? (window.MoleculeStudio?.solutions(p) || "") + (window.MechanismStudio?.solutions(p) || "") + (p.paper ? OrganicFinals.visual(p,true) : "") : ""}${help === "solution" ? `<p class="small">${esc(checkNote(p))}</p>` : ""}</div>` : ""}</section><section class="panel"><h3>Useful reminders</h3><p>${isExam() ? "Submit your own reasoning. You can revisit locked responses, but cannot edit them." : esc(h.mistakes[0]) + " is a common pitfall in this topic."}</p><button class="list-link" ${isExam() ? "disabled" : ""} onclick="go('reference')">Equations & unit converter →</button><p class="small muted">Responses, drafts and session position save locally. Leaving this page does not reveal or discard an answer.</p></section></aside></div>`;
+      )}${!attempted && !isExam() ? '<p class="small muted">Submit your own attempt to unlock the full solution.</p>' : ""}${help ? `<div class="help-content ${help === "solution" ? "solution" : ""}" role="status"><h3>${help === "solution" ? (p.paper ? "Answer key" : "Worked solution") : "Guidance"}</h3><p class="preline">${p.calcForm && help==="solution" ? CalculusFinals.solution(p) : stem(p[help])}</p>${help === "solution" ? (window.MoleculeStudio?.solutions(p) || "") + (window.MechanismStudio?.solutions(p) || "") + (p.paper ? OrganicFinals.visual(p,true) : "") : ""}${help === "solution" ? `<p class="small">${esc(checkNote(p))}</p>` : ""}</div>` : ""}</section><section class="panel"><h3>Useful reminders</h3><p>${isExam() ? "Submit your own reasoning. You can revisit locked responses, but cannot edit them." : p.courseCode?"Choose A–D and keep a record of your reasoning.":stem(h.mistakes[0])}</p><button class="list-link" ${isExam() ? "disabled" : ""} onclick="go('reference')">Equations & unit converter →</button><p class="small muted">Responses, drafts and session position save locally. Leaving this page does not reveal or discard an answer.</p></section></aside></div>`;
   }
   function checkWork() {
     let n = Object.values(workChecks).filter(Boolean).length;
@@ -820,14 +842,14 @@ function bootStudio() {
     $("work-message").textContent = workMessage;
   }
   function builder() {
-    return `${heading("MIXED REVIEW & PRACTICE EXAMS", "Build a useful study session.", "Generated practice sessions draw from this library. They do not predict an upcoming exam.")}<form class="panel" onsubmit="buildSession(event)"><div class="filters"><label>Mode<select id="session-mode"><option value="Guided practice">Guided practice · immediate feedback</option><option value="Practice exam">Timed exam · results at the end</option></select></label><label>Difficulty<select id="session-difficulty"><option>All</option><option>Foundation</option><option>Core</option><option>Integration</option></select></label><label>Question count<input id="session-count" type="number" min="1" max="100" value="10" required></label><label>Optional timer (minutes)<input id="session-minutes" type="number" min="0" max="240" value="0" required></label></div><p class="small muted">Guided practice may be untimed. Mixed exams allow the scoped quick reference and scratchpad unless all questions are Calculus I final prep, default to 30 minutes when no duration is entered, lock submitted responses, and finish when time expires. Worked solutions stay hidden.</p><fieldset><legend>Select topics</legend><div class="actions"><button type="button" onclick="document.querySelectorAll('[name=session-topic]').forEach(x=>x.checked=true)">Select all</button><button type="button" onclick="document.querySelectorAll('[name=session-topic]').forEach(x=>x.checked=false)">Clear selection</button></div><div class="builder-grid">${courses
+    return `${heading("MIXED REVIEW & PRACTICE EXAMS", "Build a useful study session.", "Generated practice sessions draw from this library. They do not predict an upcoming exam.")}<form class="panel" onsubmit="buildSession(event)"><div class="filters"><label>Mode<select id="session-mode"><option value="Guided practice">Guided practice · immediate feedback</option><option value="Practice exam">Timed exam · results at the end</option></select></label><label>Difficulty<select id="session-difficulty"><option>All</option><option>Foundation</option><option>Core</option><option>Integration</option></select></label><label>Question count<input id="session-count" type="number" min="1" max="100" value="10" required></label><label>Optional timer (minutes)<input id="session-minutes" type="number" min="0" max="240" value="0" required></label></div><p class="small muted">Guided practice may be untimed. Mixed exams allow the scoped quick reference and scratchpad unless all questions are Calculus I final prep, default to 30 minutes when no duration is entered, lock submitted responses, and finish when time expires. Worked solutions stay hidden.</p><fieldset><legend>Select topics</legend><div class="actions"><button type="button" onclick="document.querySelectorAll('[name=session-topic]').forEach(x=>x.checked=true);this.form.onchange()">Select all</button><button type="button" onclick="document.querySelectorAll('[name=session-topic]').forEach(x=>x.checked=false);this.form.onchange()">Clear selection</button></div><div class="builder-grid">${courses
       .map(
         (c) =>
           `<div><h3>${c}</h3>${hubs
             .filter((h) => h.course === c)
             .map(
               (h) =>
-                `<label class="check"><input type="checkbox" name="session-topic" value="${h.id}" ${builderSelected.has(h.id) ? "checked" : ""}>${esc(h.title)} (${h.problems.length})</label>`,
+                `<label class="check"><input type="checkbox" name="session-topic" value="${h.id}" ${state.builder.topics.includes(h.id) ? "checked" : ""}>${esc(h.title)} (${h.problems.length})</label>`,
             )
             .join("")}</div>`,
       )
@@ -927,7 +949,7 @@ function bootStudio() {
     const option = current().options?.[index];
     if (option !== undefined) {
       setDraft("answer", String(option.value ?? option));
-      if(current().sourceId || current().paper){
+      if((current().sourceId || current().paper) && $("answer")){
         $("answer").value=String(option);
         document.querySelectorAll("[data-answer-option]").forEach((el,i)=>el.setAttribute("aria-pressed",String(i===index)));
         return;
@@ -936,8 +958,10 @@ function bootStudio() {
     }
   }
   function finalReview(p,r){
+    if(p.courseCode && state.session.completed && r.answer)
+      return `<details><summary>Review my work</summary><p>${stem(p.prompt)}</p>${safeVisual(p)}${p.options.map(o=>"<p>"+stem(o.label)+"</p>").join("")}<p class="preline">${esc(r.work)}</p><p>Your answer · ${esc(r.answer)}</p><details><summary>Reveal worked solution</summary><p class="preline">${stem(p.explanation)}</p></details></details>`;
     if(!p.calcForm || !state.session.completed || !r.answer)return "";
-    return `<details><summary>Review my work</summary><p>${p.calcForm?CalculusFinals.math(p.prompt):esc(p.prompt)}</p>${safeVisual(p)}<p class="preline">${esc(r.work)}</p><p>Your answer · ${esc(r.answer)}</p><details><summary>Reveal worked solution</summary><p>${CalculusFinals.solution(p)}</p></details></details>`;
+    return `<details><summary>Review my work</summary><p>${p.calcForm?CalculusFinals.math(p.prompt):stem(p.prompt)}</p>${safeVisual(p)}<p class="preline">${esc(r.work)}</p><p>Your answer · ${esc(r.answer)}</p><details><summary>Reveal worked solution</summary><p>${CalculusFinals.solution(p)}</p></details></details>`;
   }
   function summary() {
     let s = state.session;
@@ -973,10 +997,10 @@ function bootStudio() {
     if (!s) return;
     let section = document.createElement("section");
     section.id = "print-set";
-    section.innerHTML = `<h1>${esc(s.mode)} — practice questions</h1><p>Practice Studio · PHYS 1100 archive via jmdwest-ctrl. Answers omitted.</p>${s.ids
+    section.innerHTML = `<h1>${esc(s.mode)} — practice questions</h1><p>Practice Studio · Answers omitted.</p>${s.ids
       .map((id, i) => {
         let p = problem(id);
-        return `<article><h2>${i + 1}. ${esc(p.title)}</h2><p>${p.calcForm?CalculusFinals.math(p.prompt):esc(p.prompt)}</p>${safeVisual(p)}${p.sourceId?p.options.map((letter,j)=>'<div class="exam-sheet">'+letter+' '+PhysicsFinals.option(p,j)+'</div>').join(""):""}<p>Answer / working:</p><div style="height:120px;border-bottom:1px solid #aaa"></div></article>`;
+        return `<article><h2>${i + 1}. ${esc(p.title)}</h2><p>${p.calcForm?CalculusFinals.math(p.prompt):stem(p.prompt)}</p>${safeVisual(p)}${p.sourceId?p.options.map((letter,j)=>'<div class="exam-sheet">'+letter+' '+PhysicsFinals.option(p,j)+'</div>').join(""):p.courseCode?p.options.map(o=>'<p>'+stem(o.label)+'</p>').join(''):''}<p>Answer / working:</p><div style="height:120px;border-bottom:1px solid #aaa"></div></article>`;
       })
       .join("")}`;
     document.body.append(section);
@@ -987,10 +1011,13 @@ function bootStudio() {
     section.remove();
   }
   function mistakePage() {
-    let ids = missedIds(),
-      ms = misses();
-    return `${heading("MAKE THE HARD PART USEFUL", "Your mistake review.", "Needs Review includes missed answers and spaced checks due after 3 days (1 day for self-assessment). Earlier attempts remain in Progress.")}<div class="actions"><button class="primary" ${!ids.length ? "disabled" : ""} onclick="start(shuffle(missedIds()),'Mistake review')">Retry missed problems (${ids.length})</button><button ${!ms.length ? "disabled" : ""} onclick="start(shuffle(bank.filter(p=>misses().some(m=>m.h.id===p.hub))).slice(0,15).map(p=>p.id),'Targeted concept quiz')">Generate targeted quiz</button></div>${quickFilters()}${bank
-      .filter((p) => quickMatch(p))
+    const within=p=>state.filters.course==="All"||p.subject===state.filters.course;
+    const ids=missedIds().filter(id=>within(problem(id)));
+    const ms=misses().filter(m=>state.filters.course==="All"||m.h.course===state.filters.course);
+    const topics=new Set(ms.map(m=>m.h.id));
+    const targets=bank.filter(p=>topics.has(p.hub)).map(p=>p.id);
+    return `${heading("MAKE THE HARD PART USEFUL", "Your mistake review.", "Needs Review includes missed answers and spaced checks due after 3 days (1 day for self-assessment). Earlier attempts remain in Progress.")}<div class="actions"><button class="primary" ${!ids.length ? "disabled" : ""} onclick="start(shuffle(JSON.parse(this.dataset.ids)),'Mistake review')" data-ids='${esc(JSON.stringify(ids))}' aria-label="Retry missed problems (${ids.length})">Retry missed problems (${ids.length})</button><button ${!ms.length ? "disabled" : ""} onclick="start(shuffle(JSON.parse(this.dataset.ids)).slice(0,15),'Targeted concept quiz')" data-ids='${esc(JSON.stringify(targets))}' aria-label="Generate targeted quiz">Generate targeted quiz</button></div><div class="filters">${courseFilter("go('mistakes')")}</div>${quickFilters()}${bank
+      .filter((p) => within(p) && quickMatch(p))
       .map(problemRow)
       .join(
         "",
@@ -1036,7 +1063,7 @@ function bootStudio() {
         : [];
     return `${heading("GLOBAL SEARCH", q ? `Results for “${searchQuery}”` : "Search your study space.", `${hs.length} topics and ${ps.length} problems match.`)}<button onclick="searchQuery='';go('search')">Clear search</button>${hs.length ? `<h2>Topics, equations & concepts</h2><div class="topic-grid">${hs.map(card).join("")}</div>` : ""}${ps.length ? `<h2>Problems</h2>${ps.map(problemRow).join("")}` : ""}${!hs.length && !ps.length ? empty(q ? "No matching results." : "Enter a topic or concept above.", q ? "Try “torque”, “pKa”, “flow”, or a phrase from a problem." : "Search covers explanations, equations, glossary terms and problem descriptions.", "", "") : ""}`;
   }
-  let refQuery = "";
+  let refQuery = state.referenceQuery;
   function reference() {
     let hs = hubs.filter((h) =>
       [h.title, h.equation, h.variables, ...h.terms]
@@ -1044,25 +1071,27 @@ function bootStudio() {
         .toLowerCase()
         .includes(refQuery.toLowerCase()),
     );
-    return `${heading("EQUATIONS · VOCABULARY · UNITS", "A reference with context.", "Every relation includes definitions and limits. Follow its topic link for examples.")}<div class="actions no-print"><button onclick="window.print()">Print reference sheet</button></div><section class="panel no-print"><h2>Unit conversion assistant</h2><form onsubmit="convertForm(event)"><div class="filters"><label>Value<input id="convert-value" value="1" required></label><label>From<select id="convert-from">${Object.keys(
+    return `${heading("EQUATIONS · VOCABULARY · UNITS", "A reference with context.", "Every relation includes definitions and limits. Follow its topic link for examples.")}<div class="actions no-print"><button onclick="window.print()">Print reference sheet</button></div><section class="panel no-print"><h2>Unit conversion assistant</h2><form onsubmit="convertForm(event)"><div class="filters"><label>Value<input id="convert-value" value="${esc(state.converter.value)}" required></label><label>From<select id="convert-from">${Object.keys(
       E.units,
     )
       .filter(Boolean)
-      .map((u) => `<option ${u === "m" ? "selected" : ""}>${u}</option>`)
+      .map((u) => `<option ${u === state.converter.from ? "selected" : ""}>${u}</option>`)
       .join("")}</select></label><label>To<select id="convert-to">${Object.keys(
       E.units,
     )
       .filter(Boolean)
-      .map((u) => `<option ${u === "cm" ? "selected" : ""}>${u}</option>`)
+      .map((u) => `<option ${u === state.converter.to ? "selected" : ""}>${u}</option>`)
       .join(
         "",
-      )}</select></label><button class="primary">Convert</button></div></form><output id="conversion-result" role="status"></output><p class="small muted">Temperatures are absolute readings, not temperature differences. Gauge and absolute pressures cannot be distinguished by units alone; supply atmospheric pressure yourself. Units sharing a dimension can convert.</p></section><form class="filters no-print" onsubmit="event.preventDefault();refQuery=this.elements.reference.value;render()"><label>Find equation or definition<input name="reference" value="${esc(refQuery)}" placeholder="e.g. momentum, pKa, hardiness"></label><button>Search reference</button><button type="button" onclick="refQuery='';render()">Clear</button></form>${hs.length ? hs.map((h) => `<article class="panel"><h2>${esc(h.title)}</h2><div class="equation" tabindex="0">${esc(h.equation)}</div><p>${esc(h.variables)}</p><p><strong>Limits & conventions:</strong> ${esc(h.assumptions)}</p><details><summary>Glossary & common mistakes</summary>${h.terms.map((t) => `<p>${esc(t)}</p>`).join("")}<ul>${h.mistakes.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></details><button class="text-link" onclick="go('hub','${h.id}')">Open examples and explanation →</button></article>`).join("") : empty("No reference matches.", "Try a broader concept or clear the filter.", "", "")}`;
+      )}</select></label><button class="primary">Convert</button></div></form><output id="conversion-result" role="status"></output><p class="small muted">Temperatures are absolute readings, not temperature differences. Gauge and absolute pressures cannot be distinguished by units alone; supply atmospheric pressure yourself. Units sharing a dimension can convert.</p></section><form class="filters no-print" onsubmit="event.preventDefault();refQuery=state.referenceQuery=this.elements.reference.value;persist();render()"><label>Find equation or definition<input name="reference" value="${esc(refQuery)}" placeholder="e.g. momentum, pKa, hardiness"></label><button>Search reference</button><button type="button" onclick="refQuery=state.referenceQuery='';persist();render()">Clear</button></form>${hs.length ? hs.map((h) => `<article class="panel"><h2>${esc(h.title)}</h2><div class="equation" tabindex="0">${stem(h.equation)}</div><p>${stem(h.variables)}</p><p><strong>Limits & conventions:</strong> ${stem(h.assumptions)}</p><details><summary>Glossary & common mistakes</summary>${h.terms.map((t) => `<p>${esc(t)}</p>`).join("")}<ul>${h.mistakes.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></details><button class="text-link" onclick="go('hub','${h.id}')">Open examples and explanation →</button></article>`).join("") : empty("No reference matches.", "Try a broader concept or clear the filter.", "", "")}`;
   }
   function convertForm(e) {
     e.preventDefault();
     let v = E.numeric($("convert-value").value),
       a = $("convert-from").value,
       b = $("convert-to").value;
+    state.converter={value:$("convert-value").value,from:a,to:b};
+    persist();
     let r = Number.isFinite(v)
       ? E.convert(v, a, b)
       : { error: "Enter a finite number, fraction or scientific notation." };
@@ -1286,14 +1315,15 @@ function bootStudio() {
   }
   window.addEventListener("keydown", (event) => {
     if (
-      event.defaultPrevented ||
+      event.defaultPrevented || event.isComposing || event.target?.isContentEditable ||
+      !event.target?.closest ||
       event.repeat ||
       event.ctrlKey ||
       event.metaKey ||
       event.altKey ||
       document.querySelector("dialog[open]") ||
       event.target.closest(
-        'input,textarea,select,button,a,[contenteditable="true"]',
+        'input,textarea,select,button,a,summary,[contenteditable]',
       )
     )
       return;
@@ -1361,6 +1391,7 @@ function bootStudio() {
   }
   function syncRoute(replace = false) {
     const hash = StudioRouter.encode(routeForState());
+    historyHash=hash;
     if (location.hash !== hash)
       history[replace ? "replaceState" : "pushState"](null, "", hash);
   }
@@ -1369,8 +1400,8 @@ function bootStudio() {
     if (!r) return;
     const question = r.question && bank.find((p) => p.id === r.question);
     if (
-      (r.id && !hub(r.id)) ||
-      (r.question && !question) ||
+      (r.id && (!hub(r.id) || (r.course && hub(r.id).course!==StudioRouter.courses[r.course]))) ||
+      (r.question && (!question||r.page!=="practice"||(r.id&&question.hub!==r.id))) ||
       (r.course &&
         question &&
         question.subject !== StudioRouter.courses[r.course])
@@ -1379,12 +1410,18 @@ function bootStudio() {
       return;
     }
     state.route = r;
+    if(r.page==="practice"&&!question){
+      if(!state.session)state.route={page:"library"};
+      else state.current=state.session.ids[state.session.index];
+    }
     if (r.course) changeCourse(StudioRouter.courses[r.course]);
+    else if(["library","learn","mistakes"].includes(r.page))changeCourse("All");
     if (r.page==="library" && r.course && !r.question && (r.id||"All")!==state.filters.hub)
       state.filters={...E.defaults().filters,course:state.filters.course,hub:r.id||"All"};
     if (r.query !== undefined) searchQuery = r.query;
     if (question) {
-      state.current = question.id;
+      if(!state.session || state.session.completed || state.session.ids.includes(question.id))
+        state.current = question.id;
       if (
         state.session &&
         !state.session.completed &&
@@ -1411,14 +1448,19 @@ function bootStudio() {
     lastAttempt = null;
     persist();
   }
-  window.addEventListener("hashchange", () => {
+  let historyHash;
+  function onHistory(event){
+    if(event?.type==="hashchange" && historyHash===location.hash)return;
+    if(location.hash==="#content")return;
+    historyHash=location.hash;
+    workMessage="";
+    if(!location.hash)state.route={page:"home"};
     readRoute();
     render();
-  });
-  window.addEventListener("popstate", () => {
-    readRoute();
-    render();
-  });
+    focusRoute();
+  }
+  window.addEventListener("hashchange",onHistory);
+  window.addEventListener("popstate",onHistory);
   window.addEventListener("studio:storage", () => {
     const el = $("storage-status");
     if (el)

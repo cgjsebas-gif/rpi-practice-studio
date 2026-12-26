@@ -56,6 +56,7 @@ for (const file of [
   "organic-bank.js",
   "organic-finals.js",
   "calculus-finals.js",
+  "course-registry.js","calc2.js","orgo2.js","stem.js",
   "scope.js",
   "openchemlib.js",
   "molecules.js",
@@ -323,7 +324,7 @@ c.state.filters.source="Back exams";
 c.state.filters.query="velocity";
 assert(c.filtered().length>0 && c.filtered().every(p=>p.sourceId && p.hub==="kinematics" && p.type==="Graph interpretation"));
 c.resetLibrary();
-assert.equal(c.filtered().length,1132);
+assert.equal(c.filtered().length,1152);
 
 c.changeCourse("Organic Chemistry I",true);
 const orgHubs=vm.runInContext('hubs.filter(h=>h.course==="Organic Chemistry I")',c);
@@ -431,3 +432,50 @@ assert(!root.innerHTML.includes("matches the mathematical result"));
 c.finish();
 assert.equal(c.state.session.responses[0].status,"correct");
 console.log("PASS expression feedback and deferred equivalent-answer grading");
+
+const newBank=vm.runInContext('bank.filter(p=>p.courseCode)',c);
+assert.equal(newBank.length,20);
+const key22={"MATH 1020":"BDCABDCADB","CHEM 2260":"CADBACBDAB"};
+for(const [code,key] of Object.entries(key22)){
+ const rows=newBank.filter(p=>p.courseCode===code);
+ assert.equal(rows.length,10);
+ assert.equal(rows.map(p=>p.answer[0]).join(""),key);
+ assert.equal(new Set(rows.map(p=>p.hub)).size,10);
+ for(const p of rows){
+  const slug=c.StudioRouter.slug(p.subject);
+  assert.equal(c.StudioRouter.decode("#/course/"+slug+"/practice").page,"library");
+  c.changeCourse(p.subject,true);
+  c.state.filters.hub=p.hub;
+  assert.equal(c.filtered()[0].id,p.id);
+  c.go("hub",p.hub);
+  assert(root.innerHTML.includes(p.title));
+  c.start([p.id],"Guided practice");
+  assert(!root.innerHTML.includes("Trap —"));
+  for(const o of p.options)assert.equal(engine.grade(p,o.value).status,p.answer.includes(o.value)?"correct":"incorrect");
+  assert.equal(engine.grade(p,"Z").status,"invalid");
+  assert.equal((root.innerHTML.match(/data-answer-option/g)||[]).length,4);
+  c.chooseOption((p.answer[0].charCodeAt(0)-64)%4);
+  c.checkAnswer({preventDefault(){}});
+  assert.equal(c.state.session.responses[0].status,"incorrect");
+  assert(c.ReviewMissions.generate(c.state.attempts,rows).some(m=>m.questionIds.includes(p.id)));
+  c.ask("solution");
+  assert(root.innerHTML.includes("Trap —"));
+  c.finish();
+  for(const s of [p.prompt,p.solution,p.setup,...p.options.map(o=>o.label)])assert(!c.StudioStem.render(s).includes("\\"),s);
+ }
+}
+c.start([newBank[0].id],"Guided practice");
+const activeId=c.state.current;
+c.location.hash="#/course/calculus-1/practice?question=q0";
+listeners.popstate[0]();
+assert.equal(c.state.current,activeId);
+assert.equal(c.state.route.page,"library");
+c.resume();
+for(const key of ["1","4","Enter"," ","h","r","Escape"]){
+ for(const editable of [true,false])
+  listeners.keydown[0]({key,target:{isContentEditable:editable,closest:()=>!editable},preventDefault(){throw Error("hijacked "+key)}});
+}
+assert.equal(listeners.keydown.length,1);
+assert.equal(listeners.hashchange.length,1);
+assert.equal(listeners.popstate.length,1);
+console.log("PASS 20 starter questions, 80 options, linked hubs, review missions, route guards and shortcuts");

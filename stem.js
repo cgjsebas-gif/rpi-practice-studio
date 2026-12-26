@@ -1,0 +1,55 @@
+// Offline MathML for a bounded subset of authored TeX. Unknown syntax stays readable.
+window.StudioStem=(()=>{
+  const escape=s=>String(s??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#39;");
+  const symbols={int:"∫",sum:"∑",infty:"∞",pi:"π",theta:"θ",to:"→",le:"≤",ge:"≥",cdot:"·",pm:"±",times:"×",ne:"≠"};
+  function formula(src){
+    try{
+      if(src.length>800)throw Error();
+      const ts=src.match(/\\[A-Za-z]+|\\,|\d+(?:\.\d+)?|[^\s]/gu)||[];
+      let i=0;
+      function atom(){
+        const t=ts[i++];
+        if(!t||t==="}"||t==="^"||t==="_")throw Error();
+        if(t==="{"){
+          const content=sequence();
+          if(ts[i++]!=="}")throw Error();
+          return "<mrow>"+content+"</mrow>";
+        }
+        if(t==="\\frac")return "<mfrac>"+atom()+atom()+"</mfrac>";
+        if(t==="\\sqrt")return "<msqrt>"+atom()+"</msqrt>";
+        if(t==="\\,")return '<mspace width=".2em"/>';
+        if(t.startsWith("\\")){
+          const k=t.slice(1);
+          if(Object.hasOwn(symbols,k))return "<mo>"+symbols[k]+"</mo>";
+          if(/^(ln|sin|cos|tan|sec|arctan|lim|log|exp)$/.test(k))return '<mrow><mspace width=".15em"/><mi mathvariant="normal">'+k+'</mi></mrow>';
+          throw Error();
+        }
+        const tag=/^\d/.test(t)?"mn":/^[a-zA-Z]$/.test(t)?"mi":"mo";
+        if(t==="("||t===")")return '<mo stretchy="false">'+t+'</mo>';
+        return "<"+tag+">"+escape(t==="-"?"−":t)+"</"+tag+">";
+      }
+      function sequence(){
+        let out="";
+        while(i<ts.length&&ts[i]!=="}"){
+          const base=ts[i],a=atom();
+          let sub="",sup="";
+          while(ts[i]==="^"||ts[i]==="_"){
+            if(ts[i++]==="^"){if(sup)throw Error();sup=atom()}
+            else {if(sub)throw Error();sub=atom()}
+          }
+          const under=base==="\\sum"||base==="\\lim";
+          const tag=sub&&sup?(under?"munderover":"msubsup"):sub?(under?"munder":"msub"):sup?"msup":"";
+          out+=tag?"<"+tag+">"+a+sub+sup+"</"+tag+">":a;
+        }
+        return out;
+      }
+      const html=sequence();
+      if(!html||i!==ts.length)throw Error();
+      return '<math class="stem" displaystyle="true">'+html+'</math>';
+    }catch{return escape(src)}
+  }
+  function render(s){
+    return String(s??"").split(/(\$[^$\n]+\$)/g).map((part,i)=>i%2?formula(part.slice(1,-1)):escape(part)).join("");
+  }
+  return {render,escape};
+})();
