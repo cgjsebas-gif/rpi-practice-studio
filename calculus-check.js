@@ -169,6 +169,10 @@ window.CalculusCheck = (() => {
   };
   const rules=new Map();
   for(const p of bank){
+    if(p.tool==="math" && (p.mathKey||p.format)){
+      rules.set(p.id,{indefinite:!!p.indefinite,target:p.mathKey?parse(p.mathKey):null});
+      continue;
+    }
     if(p.subject!=="Calculus I")continue;
     const id=p.id.replace(/^cf-/,""),key=targets[id];
     if(!key && !(p.kind==="number" && ["derivatives","integration","integral-apps","ftc"].includes(p.hub)))continue;
@@ -198,12 +202,44 @@ window.CalculusCheck = (() => {
     else input=input.replace(/^(?:[fy]\s*['′](?:\s*\([^()]*\))?|dy\s*\/\s*dx)\s*=/i,"");
     return input;
   }
+  function structured(p,input){
+    const fail=()=>{throw Error(p.guide)};
+    const s=input.toLowerCase().trim();
+    if(p.format==="classification"||p.format==="test"){
+      const normalized=s.replace(/\s+/g," ").replace(/^(absolute|conditional)ly convergent$/,"$1").replace(/ convergence$/,"");
+      if(p.format==="test"){
+        const m=normalized.match(/^(divergent|diverges|convergent|converges)[,; ]+\s*(?:by )?(?:the )?(limit comparison|ratio|root|integral|comparison)(?: test)?$/);
+        if(!m)fail();
+        return {ok:m[1].startsWith("div")&&["limit comparison","comparison","integral"].includes(m[2]),html:""};
+      }
+      if(!["absolute","conditional","divergent","diverges"].includes(normalized))fail();
+      return {ok:normalized===p.expected,html:""};
+    }
+    const interval=p.format==="interval";
+    const match=interval?s.match(/^(.*?)\s*;\s*([[(])([^,]+),(.+)([\])])$/):null;
+    if(interval&&!match)fail();
+    const parts=interval?[match[1],match[3],match[4]]:s.split(",");
+    if(parts.length!==p.expected.length)fail();
+    const displays=[];
+    const values=parts.map(part=>{
+      const e=parse(part);
+      if(e.variable||e.arbitrary||!Number.isFinite(e.at(0,0)[0]))fail();
+      displays.push(parse(part,{}).at);
+      return e.at(0,0)[0];
+    });
+    const html=interval?displays[0]+"<mo>;</mo><mo>"+match[2]+"</mo>"+displays.slice(1).join("<mo>,</mo>")+"<mo>"+match[5]+"</mo>":displays.join("<mo>,</mo>");
+    return {ok:values.every((v,i)=>close(v,p.expected[i]))&&(!interval||match[2]==="("&&match[5]==="]"),html:'<math display="block">'+html+'</math>'};
+  }
   function check(p,raw){
     const rule=rules.get(p.id);
     if(!rule)return null;
     let input=String(raw??"").trim();
     if(p.options && /^[a-d]$/i.test(input))return null;
     if(!input)return invalid("Enter your answer first.");
+    if(p.format){
+      try{return structured(p,input).ok?{status:"correct",message:"Your result matches. Check your supporting reasoning separately."}:wrong("Recheck the requested result and conditions.")}
+      catch{return invalid(p.guide+" You can also select A–D.")}
+    }
     input=answerBody(rule,input);
     let expr;
     try {expr=parse(input)} catch(error){return invalid(error.message)}
@@ -242,6 +278,7 @@ window.CalculusCheck = (() => {
   function help(p){
     const rule=rules.get(p.id);
     if(!rule)return "";
+    if(p.format)return '<p class="small">'+p.guide+' Or choose A–D.</p>';
     return '<details class="small"><summary>Automatic math check · input guide</summary><p>Type int(x^2) dx, int[0,1](x^2) dx or d/dx(sin(x)) in your work to preview operators. Submit an evaluated answer. Use ^ for powers, * or juxtaposition for multiplication, and parentheses around function inputs and denominators. Examples include 2x, sin(x)^2, e^(2x), sqrt(x), ln|x| and pi/3. Use arcsin, arccos or arctan for inverse trig. Both log and ln mean natural log. '+(rule.indefinite?'Include + C. ':'')+(p.options?'You can enter an expression or select a letter. ':'')+'The checker tests values on the real domain. It does not prove identities or grade your written steps.</p></details>';
   }
   // Only fixed tags, allowlisted tokens and numeric literals reach the MathML.
@@ -251,6 +288,11 @@ window.CalculusCheck = (() => {
     if(text.length>500)return {html:"",note:"Preview supports up to 500 characters per line."};
     const view={};
     try{
+      if(p.format&&!work){
+        try{return {html:structured(p,text).html,note:p.guide}}catch{return {html:"",note:p.guide}}
+      }
+      if(work && p.tool==="math" && /^\\(sum|lim|int|frac)/.test(text) && window.StudioStem)
+        return {html:StudioStem.render("$"+text+"$"),note:"Written notation only"};
       const input=rule&&!work?answerBody(rule,text):text;
       const parts=work||!rule?input.split("="):[input];
       if(parts.length>8)throw new Error("Split long calculations across lines.");
@@ -286,6 +328,8 @@ window.CalculusCheck = (() => {
     let active=answer;
     function update(field){
       const writing=field===work;
+      if(!writing && p.options && p.tool==="math")
+        document.querySelectorAll("[data-answer-option]").forEach((el,i)=>el.setAttribute("aria-pressed",String(p.options[i]?.value===field.value.trim().toUpperCase())));
       active=field;
       const value=field.value, pos=field.selectionStart;
       const line=value.slice(0,pos).split("\n").pop()+value.slice(pos).split("\n")[0];

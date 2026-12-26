@@ -9,10 +9,13 @@
     />
     <meta name="color-scheme" content="light dark" />
     <title>RPI Practice Studio · Learn, Practice, Review</title>
-    <script src="storage.js?v=semester22"></script>
+    <script src="storage.js?v=arcade23"></script>
     <script>
       try {
-        var t = StudioStorage.getItem("rpi-studio-theme") || "system";
+        var prefs = JSON.parse(StudioStorage.getItem("rpi-studio-v2")||"{}")||{};
+        var t = prefs.theme || StudioStorage.getItem("rpi-studio-theme") || "arcade";
+        if(!["system","light","dark","arcade"].includes(t))t="system";
+        document.documentElement.dataset.fx=prefs.fx==="off"?"off":prefs.fx==="minimal"||matchMedia("(prefers-reduced-motion: reduce)").matches?"minimal":"full";
         document.documentElement.dataset.theme =
           t === "system"
             ? matchMedia("(prefers-color-scheme: dark)").matches
@@ -27,14 +30,15 @@
           : "light";
       }
     </script>
-    <link rel="stylesheet" href="style.css?v=semester22" />
+    <link rel="stylesheet" href="style.css?v=arcade23" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap"
     />
-    <link rel="stylesheet" href="orbitarium.css?v=semester22" />
+    <link rel="stylesheet" href="orbitarium.css?v=arcade23" />
+    <link rel="stylesheet" href="theme-arcade.css?v=arcade23" />
   </head>
   <body>
     <div id="app">
@@ -66,33 +70,35 @@
       >This study app needs JavaScript to run practice and save local
       progress.</noscript
     >
-    <script src="questions.js?v=semester22"></script>
-    <script src="mechanism-questions.js?v=semester22"></script>
-    <script src="content.js?v=semester22"></script>
-    <script src="physics-index.js?v=semester22"></script>
-    <script src="physics-finals.js?v=semester22"></script>
-    <script src="organic-bank.js?v=semester22"></script>
-    <script src="organic-finals.js?v=semester22"></script>
-    <script src="calculus-finals.js?v=semester22"></script>
-    <script src="course-registry.js?v=semester22"></script>
-    <script src="calc2.js?v=semester22"></script>
-    <script src="orgo2.js?v=semester22"></script>
-    <script src="stem.js?v=semester22"></script>
-    <script src="scope.js?v=semester22"></script>
-    <script src="openchemlib.js?v=semester22"></script>
-    <script src="molecule-resources.js?v=semester22"></script>
-    <script src="molecules.js?v=semester22"></script>
-    <script src="mechanisms.js?v=semester22"></script>
-    <script src="calculus-check.js?v=semester22"></script>
-    <script src="engine.js?v=semester22"></script>
-    <script src="diagrams.js?v=semester22"></script>
-    <script src="orbit-core.js?v=semester22"></script>
-    <script src="orbit-calendar.js?v=semester22"></script>
-    <script src="review-missions.js?v=semester22"></script>
-    <script src="orbitarium.js?v=semester22"></script>
-    <script src="router.js?v=semester22"></script>
-    <script src="backup.js?v=semester22"></script>
-    <script src="skills.js?v=semester22"></script>
-    <script src="app.js?v=semester22"></script>
+    <script src="questions.js?v=arcade23"></script>
+    <script src="mechanism-questions.js?v=arcade23"></script>
+    <script src="content.js?v=arcade23"></script>
+    <script src="physics-index.js?v=arcade23"></script>
+    <script src="physics-finals.js?v=arcade23"></script>
+    <script src="organic-bank.js?v=arcade23"></script>
+    <script src="organic-finals.js?v=arcade23"></script>
+    <script src="calculus-finals.js?v=arcade23"></script>
+    <script src="course-registry.js?v=arcade23"></script>
+    <script src="calc2.js?v=arcade23"></script>
+    <script src="orgo2.js?v=arcade23"></script>
+    <script src="stem.js?v=arcade23"></script>
+    <script src="semester-lab.js?v=arcade23"></script>
+    <script src="scope.js?v=arcade23"></script>
+    <script src="openchemlib.js?v=arcade23"></script>
+    <script src="molecule-resources.js?v=arcade23"></script>
+    <script src="molecules.js?v=arcade23"></script>
+    <script src="mechanisms.js?v=arcade23"></script>
+    <script src="calculus-check.js?v=arcade23"></script>
+    <script src="engine.js?v=arcade23"></script>
+    <script src="diagrams.js?v=arcade23"></script>
+    <script src="orbit-core.js?v=arcade23"></script>
+    <script src="orbit-calendar.js?v=arcade23"></script>
+    <script src="review-missions.js?v=arcade23"></script>
+    <script src="orbitarium.js?v=arcade23"></script>
+    <script src="router.js?v=arcade23"></script>
+    <script src="backup.js?v=arcade23"></script>
+    <script src="skills.js?v=arcade23"></script>
+    <script src="arcade.js?v=arcade23"></script>
+    <script src="app.js?v=arcade23"></script>
   </body>
 </html>

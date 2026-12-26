@@ -1,0 +1,175 @@
+/* Appearance and motion are independent, including in Studio themes. */
+.fx-settings { display:grid; gap:.45rem; font-size:.8rem }
+.fx-settings select { margin:.3rem 0; width:100% }
+.fx-settings input { min-height:0; vertical-align:middle }
+.sidebar,.sidebar > *, .topbar > * { min-width:0 }
+.sidebar > select { max-width:100% }
+#fx-switch { white-space:nowrap; font:600 12px/1.5 system-ui; padding:6px 12px; min-height:40px }
+.skyline,.sector-planet { pointer-events:none; image-rendering:pixelated }
+@media(max-width:900px){
+ .sidebar .theme-label,.sidebar > #theme { position:static; width:auto; margin:0 }
+ .sidebar .theme-label { display:none }
+ .sidebar .brand { width:auto }
+ .sidebar { display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.6rem }
+ .sidebar nav { grid-column:1/-1; grid-row:2 }
+ .sidebar > #theme { grid-row:1;grid-column:2;width:145px }
+ .sidebar .fx-settings { display:flex;flex-wrap:wrap;align-items:center;gap:.4rem }
+ .fx-settings select { width:auto;margin:0 .25rem }
+ .sidebar > button { font-size:.75rem; padding:.35rem }
+ .sidebar > #storage-status { grid-column:1/-1 }
+}
+@media(max-width:550px){
+ .sidebar .brand small {display:none}
+ .sidebar .brand {font-size:14px}
+ .sidebar > #theme {width:132px;font-size:.78rem}
+ .sidebar .fx-settings {font-size:.72rem}
+ .fx-settings select {font-size:.75rem;padding:5px}
+ .sidebar .fx-settings label:first-child {display:grid;grid-template-columns:auto auto;align-items:center}
+}
+@media screen {
+:root[data-theme="arcade"] {
+ color-scheme:dark;
+ --sky-deep:#3b0855;--sky-haze:#852467;--sky-pink:#ee227d;
+ --bg-canvas:#080d1b;--bg-surface:#111c30;--bg-problem-card:#111c2c;
+ --border-arcade:#498099;--accent-primary:#30c0b7;--accent-secondary:#fd8083;
+ --text-primary:#f4f5ed;--text-muted:#b6c8db;--glow-subtle:0 0 22px #30c0b71c;
+ --bg:var(--bg-canvas);--surface:var(--bg-surface);--panel:#10182b;--ink:var(--text-primary);
+ --muted:var(--text-muted);--line:#364965;--accent:#72e8dc;--accent-text:#061820;
+ --tint:#1c3348;--lime:#ffe69a;--warning:#483327;--error:#ffac9d;--focus:#ffd879;
+ --shadow:0 6px 15px #02041240;--diagram-ink:#edf5ff;--diagram-fill:#21354c;--diagram-accent:#7ee9e0;
+ --molecule-paper:#111c2c;--molecule-ink:#f4f5ed;--arrow-ink:#79e7fe;
+ --pixel:"Press Start 2P",ui-monospace,monospace;
+}
+[data-theme=arcade] body {background:var(--bg);color:var(--ink);font-family:system-ui,sans-serif}
+[data-theme=arcade] :is(p,textarea,.choice-options button,.prompt,.solution,.help-content,.equation,.topic-card,pre) {line-height:1.65;text-shadow:none}
+[data-theme=arcade] :is(button,input,textarea,select,dialog) {border-radius:8px}
+[data-theme=arcade] :is(input:not([type=checkbox]),textarea,select) {border-color:#586e89;background:#0d1728;color:var(--ink)}
+[data-theme=arcade] :is(input,textarea)::placeholder {color:#a0b1c8}
+[data-theme=arcade] button.primary {background:var(--accent);border-color:var(--accent);color:var(--accent-text)}
+[data-theme=arcade] .sidebar {background:#0d1527;gap:14px;border-color:#25354c}
+[data-theme=arcade] .logo {background:#102c39;color:var(--accent);border:1px solid var(--accent-primary);padding:3px 10px}
+[data-theme=arcade] .brand small {color:#9fc4db;font:600 9px/1.6 system-ui;letter-spacing:1px}
+[data-theme=arcade] .nav-item {color:#c7d6e7;min-height:41px;padding:8px 10px;font-weight:550}
+[data-theme=arcade] .nav-item span {color:#90adc9}
+[data-theme=arcade] .nav-item.active {background:#143446;color:#92fff1;border-color:#255661;box-shadow:inset 3px 0 var(--accent-primary)}
+[data-theme=arcade] .nav-item.active span {color:var(--accent)}
+[data-theme=arcade] .side-note {display:none}
+[data-theme=arcade] .sidebar .theme-label {margin:6px 0 -9px;color:var(--muted)}
+[data-theme=arcade] .topbar {padding:0 0 14px;gap:12px;align-items:center;justify-content:space-between;margin-bottom:24px}
+[data-theme=arcade] .topbar > span {font:700 10px/1.6 ui-monospace,monospace;letter-spacing:1.45px}
+[data-theme=arcade] .streak-pill {border:1px solid #386275;background:#102636;color:#b0fff1;font-size:13px}
+[data-theme=arcade] .search {flex:1;min-width:180px}
+[data-theme=arcade] #fx-switch {color:#94eee3;background:#102637;border:1px solid #386275}
+[data-theme=arcade] :is(.eyebrow,.orbit-kicker,.orbit-hud,.orbit-stats) {font:650 .7rem/1.8 ui-monospace,monospace;letter-spacing:1.1px;color:#a8d1e3}
+[data-theme=arcade] :is(.hero,.page-head) > .eyebrow,[data-theme=arcade] .hero .eyebrow {font:9px/1.9 var(--pixel);color:var(--course);letter-spacing:.7px}
+[data-theme=arcade] .hero {isolation:isolate;overflow:hidden;position:relative;display:flex;padding:clamp(24px,3vw,52px);min-height:clamp(245px,23vw,378px);border:1px solid #45617c;background:#10162f;border-radius:14px;box-shadow:var(--glow-subtle)}
+[data-theme=arcade] .skyline {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:78% 50%;z-index:-2}
+[data-theme=arcade] .hero:before {content:"";position:absolute;inset:0;background:linear-gradient(90deg,#091128 2%,#091128f5 24%,#0b1128c9 38%,transparent 64%);z-index:-1;pointer-events:none}
+[data-theme=arcade] .hero > div {width:54%;max-width:620px}
+[data-theme=arcade] .hero h1 {font:750 clamp(1.9rem,3vw,3.5rem)/1.12 system-ui;letter-spacing:-.045em;margin:.65rem 0}
+[data-theme=arcade] .hero p {color:#e2e9f4;font-size:.96rem;max-width:42ch}
+[data-theme=arcade] .hero .actions {margin:1.25rem 0 0}
+[data-theme=arcade] .hero .actions button {font-size:.88rem}
+[data-theme=arcade] .stat-grid {border-color:#2f435d;background:#0e192b;margin:18px 0 26px;border-radius:12px}
+[data-theme=arcade] .stat-grid > div {padding:16px 20px;position:relative}
+[data-theme=arcade] .stat-grid b {font:700 1.6rem/1.25 ui-monospace,monospace;color:var(--accent)}
+[data-theme=arcade] .stat-grid > div:nth-child(3) b {color:#ffad86}
+[data-theme=arcade] .stat-grid span {font-size:.8rem}
+[data-theme=arcade] .course-grid {grid-template-columns:repeat(auto-fit,minmax(min(100%,164px),1fr));gap:12px}
+[data-theme=arcade] .course-card {display:flex;flex-direction:column;align-items:flex-start;padding:18px 16px;border-radius:11px;border-top:2px solid var(--course);background:linear-gradient(150deg,color-mix(in srgb,var(--course) 10%,var(--surface)),var(--surface) 53%);min-width:0}
+[data-theme=arcade] .course-card h3 {font-size:1.05rem;line-height:1.4;margin:9px 0 5px;letter-spacing:-.02em}
+[data-theme=arcade] .course-card p {margin:2px 0}
+[data-theme=arcade] .course-card p:first-of-type {font:600 .74rem/1.6 ui-monospace,monospace;color:var(--course)}
+[data-theme=arcade] .course-card > span:last-child {padding-top:18px;margin-top:auto;color:var(--course);font-weight:650}
+[data-theme=arcade] .sector-planet {display:block;width:80px;height:60px}
+[data-theme=arcade] .page-head .sector-planet {float:right}
+[data-theme=arcade] .page-head {padding:16px 0;border-bottom:1px solid var(--line)}
+[data-theme=arcade] .page-head h1 {font-size:clamp(1.7rem,3vw,2.6rem)}
+[data-theme=arcade] :is(.topic-card,.problem-row) {border-inline-start:3px solid var(--course);position:relative;background:var(--surface)}
+[data-theme=arcade] .mastery progress,[data-theme=arcade] progress {accent-color:var(--course,var(--accent))}
+[data-theme=arcade] [data-route=learn] .topic-grid {border-left:1px dashed var(--border-arcade);padding-left:14px}
+[data-theme=arcade] [data-route=hub] .hub-layout article {line-height:1.7}
+[data-theme=arcade] :is([data-route=learn],[data-route=hub]) .page-head:after {content:"✦ ┄┄ · ┄┄ ✧ ┄┄┄ · ✦";color:var(--border-arcade);pointer-events:none}
+[data-theme=arcade] .problem-row .mastery {max-width:280px;margin:.5rem 0}
+[data-theme=arcade] .problem-row .tags span:first-child {color:var(--course)}
+[data-theme=arcade] .problem-row .tags span:first-child:before {content:attr(data-pips);letter-spacing:2px;margin-right:6px}
+[data-theme=arcade] [data-route=mistakes] .page-head {border-left:3px solid var(--accent-secondary);padding-left:20px}
+[data-theme=arcade] .repair {color:#ffd38e;max-width:440px}
+[data-theme=arcade] .repair progress {display:block;width:100%;accent-color:#ffb560}
+[data-theme=arcade] :is([data-route=bookmarks],[data-route=reference]) .panel {border-radius:3px;border-top:2px solid var(--border-arcade);padding:18px}
+[data-theme=arcade] .equation {background:#0a1628;color:#dcf9ff;border-left:3px solid var(--course);font-size:1rem}
+[data-theme=arcade] :is([data-route=coverage],[data-route=progress]) :is(th,td){padding:12px;background:var(--surface);border-color:var(--line)}
+[data-theme=arcade] :is([data-route=coverage],[data-route=progress]) th {color:var(--accent);background:var(--tint)}
+[data-theme=arcade] .skill-item:has(input:checked),[data-theme=arcade] .assignment-card.is-complete {border-inline-start:4px solid var(--accent-primary)}
+[data-theme=arcade] .skill-item:has(input:checked):before {content:"✦  Rank earned";color:#ffe394;font:bold 12px/2 ui-monospace,monospace}
+[data-theme=arcade] .orbitarium {--border:#455f83;--mint:var(--accent);--ink:#edf5ff;--dim:#adc0dd;background:#0d152a;border-color:var(--border);box-shadow:var(--glow-subtle)}
+[data-theme=arcade] .orbit-space {border:1px solid var(--border-arcade);box-shadow:0 0 24px #85246742}
+[data-theme=arcade] .planet-card {border-left:3px solid var(--sector,var(--accent))}
+[data-theme=arcade] .orbit-head {background:radial-gradient(ellipse at 90% 0%,#85246766,transparent 55%),linear-gradient(110deg,#121d38,#1e1435);padding:18px;border-radius:10px}
+[data-theme=arcade] .orbitarium h1 {text-shadow:none;color:#9df3e9}
+[data-theme=arcade] .orbitarium :is(h2,h3,p) {font-family:system-ui,sans-serif}
+[data-theme=arcade] .badge {background:#23334c;color:#ddefff}
+[data-theme=arcade] .session-strip {background:#0e1a2b;border:1px solid #455b74;color:#def2fa}
+[data-theme=arcade] #timer {color:#ffda93;font:700 1rem/1.6 ui-monospace,monospace}
+[data-theme=arcade] :is(.question,.answer-fields,.help-content,.practice-layout .panel) {background:var(--bg-problem-card);text-shadow:none;box-shadow:none}
+[data-theme=arcade] .practice-layout {outline:1px solid var(--course);outline-offset:5px;border-radius:14px;margin-top:18px}
+[data-theme=arcade] .choice-options button {background:#192841;color:#f5f7fd;border-color:#50637f}
+[data-theme=arcade] .choice-options button[aria-pressed=true] {background:#203e49;color:#e5fff7;outline:2px solid var(--accent)}
+[data-theme=arcade] kbd {background:#0c1629;color:#b9efff;border-color:#59708c}
+[data-theme=arcade] .feedback.correct {background:#0e342f;color:#a9ffda;border:2px solid #43cda3}
+[data-theme=arcade] .feedback.incorrect,[data-theme=arcade] .feedback.invalid {background:#38291b;color:#ffdeb1;border:2px solid #e2a356}
+[data-theme=arcade] [data-focus=true] * {text-shadow:none;box-shadow:none}
+[data-theme=arcade] .diagram svg :is(path,line,text) {color:var(--diagram-ink)}
+[data-theme=arcade] .diagram svg text {fill:var(--diagram-ink)}
+[data-theme=arcade] .diagram svg [stroke]:not([stroke=none]){stroke:var(--diagram-ink)}
+[data-theme=arcade] .diagram svg rect[fill]:not([fill=none]){fill:var(--diagram-fill)}
+[data-theme=arcade] .backup-dialog {background:var(--surface);color:var(--ink)}
+[data-theme=arcade][data-fx=off] :is(.skyline,.sector-planet) {display:none}
+[data-theme=arcade][data-fx=off] :is(.hero,.course-card,.orbit-head) {background:var(--surface)}
+[data-theme=arcade][data-fx=off] .hero:before {display:none}
+[data-theme=arcade][data-fx=off] .practice-layout {outline:none}
+[data-theme=arcade][data-fx=off] :is(.course-card,.topic-card,.problem-row,.orbitarium,.planet-card,.page-head){border-color:var(--line)}
+[data-fx=off] *,[data-fx=minimal] * {animation:none!important;transition:none!important;box-shadow:none!important}
+@media(prefers-reduced-motion:no-preference){
+ [data-theme=arcade][data-fx=full] .course-card:hover,[data-theme=arcade][data-fx=full] [data-route=library] .problem-row:hover {border-color:var(--course);box-shadow:var(--glow-subtle);transform:translateY(-2px)}
+ [data-theme=arcade][data-fx=full] :is(.course-card,.problem-row){transition:transform .16s ease}
+ [data-theme=arcade][data-fx=full] .feedback {animation:signal .32s ease-out}
+ [data-theme=arcade][data-fx=full] .heat-cell.qualified {animation:signal .6s ease-out}
+ [data-theme=arcade][data-fx=full] .streak-pill.changed {animation:signal .35s ease-out}
+ @keyframes signal {from {opacity:.78;transform:translateY(2px)} to {opacity:1;transform:none}}
+}
+@media(max-width:1160px){
+ [data-theme=arcade] .topbar > span {display:none}
+ [data-theme=arcade] .hero > div {width:65%}
+ [data-theme=arcade] .hero:before {background:linear-gradient(90deg,#091128 0%,#091128e0 45%,transparent 85%)}
+}
+@media(max-width:760px){
+ [data-theme=arcade] .hero {padding:145px 20px 20px;min-height:0}
+ [data-theme=arcade] .hero > div {width:100%}
+ [data-theme=arcade] .hero:before {background:linear-gradient(transparent 90px,#0b1229 161px)}
+ [data-theme=arcade] .skyline {height:164px;object-position:85% 50%}
+ [data-theme=arcade][data-fx=off] .hero {padding-top:20px}
+ [data-theme=arcade] .topbar .search {width:100%;flex-basis:100%;max-width:none}
+ [data-theme=arcade] .course-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+ [data-theme=arcade] .course-card {padding:13px;overflow-wrap:anywhere}
+ [data-theme=arcade] .course-card h3 {font-size:.98rem}
+ [data-theme=arcade] .stat-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+ [data-theme=arcade] .stat-grid > div {padding:12px}
+ [data-theme=arcade] .sector-planet {width:62px;height:auto}
+ [data-theme=arcade] .sidebar .theme-label {margin:0}
+ [data-theme=arcade] .orbit-head {padding:10px}
+}
+}
+@media screen {
+ [data-theme=arcade] .hero h1:focus {outline:none}
+ [data-theme=arcade] .hero:before {background:linear-gradient(90deg,#091128 2%,#091128f5 24%,#0b1128ca 46%,transparent 63%)}
+ [data-theme=arcade] #theme {font-size:.81rem}
+ [data-theme=arcade] [data-route=hub] .hub-layout article {border-left:2px solid var(--course);padding-inline-start:1rem}
+ [data-theme=arcade] .skill-item:has(input:checked):before {display:inline-block;border:1px solid #c89c4e;border-radius:15px;padding:0 .75rem;margin-bottom:.6rem;background:#38291b}
+ [data-theme=arcade] .assignment-card {border-top:2px solid var(--border-arcade);background:#101e33}
+ [data-theme=arcade] .assignment-card.is-complete {border-top-color:var(--accent-primary)}
+ [data-fx=off] *::before,[data-fx=off] *::after,[data-fx=minimal] *::before,[data-fx=minimal] *::after {animation:none!important;transition:none!important}
+}
+@media screen and (max-width:760px){
+ [data-theme=arcade] .hero:before {background:linear-gradient(transparent 90px,#0b1229 161px)}
+}

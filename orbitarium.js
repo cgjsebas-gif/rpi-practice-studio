@@ -30,7 +30,7 @@ window.Orbitarium = (() => {
     timingFilter = "all",
     page = 0,
     mode = "solar",
-    paused = matchMedia("(prefers-reduced-motion: reduce)").matches,
+    paused = false,
     message = "",
     blocked = false,
     frame = 0,
@@ -245,10 +245,18 @@ window.Orbitarium = (() => {
     const all = list();
     page = Math.min(page, Math.max(0, Math.ceil(all.length / 24) - 1));
     const ps = all.slice(page * 24, (page + 1) * 24);
-    el.innerHTML = `<div class="orbit-sector"><button onclick="Orbitarium.page(-1)" ${page === 0 ? "disabled" : ""}>← Sector</button><span>SECTOR ${page + 1} / ${Math.max(1, Math.ceil(all.length / 24))} · ${all.length} matching worlds</span><button onclick="Orbitarium.page(1)" ${(page + 1) * 24 >= all.length ? "disabled" : ""}>Sector →</button></div>${mode === "solar" ? '<div class="orbit-space"><canvas id="orbit-canvas" width="1000" height="620" aria-label="Animated solar system. Use the planet buttons below to explore."></canvas><div class="space-caption">' + e(centers[centerType()].toUpperCase()) + "<br><small>A COSMOS BUILT BY YOU</small></div></div>" : ""}${!ps.length && (query || timingFilter !== "all") ? '<div class="orbit-empty"><strong>NO WORLDS FOUND</strong><p>Try another assignment, course name or timing filter.</p></div>' : !ps.length ? '<div class="orbit-empty"><strong>UNCHARTED SPACE</strong><p>Finish something, then forge your first planet.<br>No sample achievements are counted as yours.</p><button onclick="Orbitarium.addForm()">＋ Log a completed assignment</button></div>' : ""}<div class="planet-grid ${mode === "solar" ? "compact" : ""}">${ps.map((p, i) => `<button class="planet-card ${p.isLateSubmission ? "planet--late" : ""}" title="${e(timingLabel(p))}" onclick="Orbitarium.open(${page * 24 + i})">${C.sprite(p)}<span><b>${e(C.world(p).name)}</b><small>${e(p.title)}</small><em>${e(C.themes[p.theme].name)} / ${e(p.topic)}</em><small class="moon-label">${e(timingLabel(p))}</small></span></button>`).join("")}</div>`;
+    el.innerHTML = `<div class="orbit-sector"><button onclick="Orbitarium.page(-1)" ${page === 0 ? "disabled" : ""}>← Sector</button><span>SECTOR ${page + 1} / ${Math.max(1, Math.ceil(all.length / 24))} · ${all.length} matching worlds</span><button onclick="Orbitarium.page(1)" ${(page + 1) * 24 >= all.length ? "disabled" : ""}>Sector →</button></div>${mode === "solar" ? '<div class="orbit-space"><canvas id="orbit-canvas" width="1000" height="620" aria-label="Animated solar system. Use the planet buttons below to explore."></canvas><div class="space-caption">' + e(centers[centerType()].toUpperCase()) + "<br><small>A COSMOS BUILT BY YOU</small></div></div>" : ""}${!ps.length && (query || timingFilter !== "all") ? '<div class="orbit-empty"><strong>NO WORLDS FOUND</strong><p>Try another assignment, course name or timing filter.</p></div>' : !ps.length ? '<div class="orbit-empty"><strong>UNCHARTED SPACE</strong><p>Finish something, then forge your first planet.<br>No sample achievements are counted as yours.</p><button onclick="Orbitarium.addForm()">＋ Log a completed assignment</button></div>' : ""}<div class="planet-grid ${mode === "solar" ? "compact" : ""}">${ps.map((p, i) => `<button style="--sector:${window.Arcade?.color(p.topic)||'inherit'}" class="planet-card ${p.isLateSubmission ? "planet--late" : ""}" title="${e(timingLabel(p))}" onclick="Orbitarium.open(${page * 24 + i})">${C.sprite(p)}<span><b>${e(C.world(p).name)}</b><small>${e(p.title)}</small><em>${e(C.themes[p.theme].name)} / ${e(p.topic)}</em><small class="moon-label">${e(timingLabel(p))}</small></span></button>`).join("")}</div>`;
     if (mode === "solar") animate(ps);
   }
   function animate(ps) {
+    const arcade=document.documentElement?.dataset?.theme==="arcade";
+    const reduced=["minimal","off"].includes(document.documentElement?.dataset?.fx);
+    const still=paused||reduced;
+    const toggle=document.querySelector?.('[onclick="Orbitarium.pause()"]');
+    if(toggle){
+      toggle.disabled=reduced;
+      toggle.textContent=reduced?"Motion limited by FX":paused?"▶ Resume orbits":"Ⅱ Pause orbits";
+    }
     const canvas = document.getElementById("orbit-canvas");
     if (!canvas) return;
     const ctx = canvas.getContext("2d"),
@@ -269,21 +277,24 @@ window.Orbitarium = (() => {
         return;
       }
       last = now;
-      if (!paused && !document.hidden) t += 0.003;
+      if (!still && !document.hidden) t += 0.003;
       const light = document.documentElement.dataset.theme === "light";
-      ctx.fillStyle = light ? "#e8f0fa" : "#0b1022";
+      ctx.fillStyle = light ? "#e8f0fa" : arcade?"#070924":"#0b1022";
       ctx.fillRect(0, 0, 1000, 620);
       for (let i = 0; i < 170; i++) {
         let n = C.hash("star" + i);
         ctx.fillStyle = i % 3 ? "#596b91" : "#d6ecff";
         ctx.fillRect(n % 1000, (n >>> 10) % 620, i % 4 === 0 ? 3 : 2, 2);
       }
-      ctx.strokeStyle = light ? "#aebed4" : "#29314c";
+      ctx.save();
+      if(arcade&&!still){ctx.setLineDash([6,10]);ctx.lineDashOffset=-t*40}
+      ctx.strokeStyle = light ? "#aebed4" : arcade?"#36516e":"#29314c";
       for (let r = 1; r <= 4; r++) {
         ctx.beginPath();
         ctx.ellipse(500, 310, 85 + r * 84, 40 + r * 49, 0, 0, Math.PI * 2);
         ctx.stroke();
       }
+      ctx.restore();
       lectures.slice(-100).forEach((l,i) => {
         const seed=C.hash(l.id), x=((seed%1000+t*(20+seed%25))%1040)-20, y=((seed>>>10)%620+t*(8+seed%9))%620;
         ctx.save(); ctx.translate(x,y); ctx.fillStyle=["#bfa58c","#f3d17c","#91b9dc","#c3a7dd"][seed%4];
@@ -313,15 +324,15 @@ window.Orbitarium = (() => {
           ctx.fillStyle = "#9b6255"; ctx.fillRect(mx-2,my-2,3,3); ctx.fillRect(mx+2,my+1,2,2); ctx.restore();
         }
         ctx.font = "12px monospace";
-        ctx.fillStyle = light ? "#263c5c" : "#d6ecff";
+        ctx.fillStyle = light ? "#263c5c" : arcade?window.Arcade.color(p.topic):"#d6ecff";
         ctx.fillText(C.world(p).name, x + 35, y + 4);
         positions[i] = { x, y };
       });
-      if (!paused) frame = requestAnimationFrame(draw);
+      if (!still) frame = requestAnimationFrame(draw);
     }
     sprites.forEach((img) => {
       img.onload = () => {
-        if (paused) {
+        if (still) {
           last = -100;
           frame = requestAnimationFrame(draw);
         }

@@ -130,7 +130,7 @@ window.StudioBackup = (() => {
       if (!allowed.includes(key) || typeof value !== "string")
         throw Error("Invalid backup section.");
       if (key === "rpi-studio-theme") {
-        if (!["system", "dark", "light"].includes(value))
+        if (!["system", "dark", "light","arcade"].includes(value))
           throw Error("Invalid appearance setting.");
         continue;
       }

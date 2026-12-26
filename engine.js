@@ -115,6 +115,10 @@ const StudyEngine = (() => {
       .replace(/[.,;:]$/, "")
       .replace(/\s+/g, " ");
   function grade(p, raw, unit) {
+    if(p.tool==="math" && typeof CalculusCheck!=="undefined" && CalculusCheck.enabled(p)){
+      const result=CalculusCheck.check(p,raw);
+      if(result)return result;
+    }
     if(p.courseCode && p.kind==="choice"){
       const choice=String(raw??"").trim().toUpperCase();
       if(!p.options.some(o=>o.value===choice))return {status:"invalid",message:"Choose one of the four options."};
@@ -210,7 +214,7 @@ const StudyEngine = (() => {
       topicBookmarks: [],
       visited: [],
       hints: [],
-      theme: "system",
+      theme: "arcade", fx:"full", audio:false,
       route: { page: "home" },
       filters: {
         course: "All",
@@ -312,7 +316,9 @@ const StudyEngine = (() => {
           )
           .slice(-10000)
       : [];
-    s.theme = ["system", "light", "dark"].includes(raw.theme)
+    s.fx=["minimal","off"].includes(raw.fx)?raw.fx:"full";
+    s.audio=raw.audio===true;
+    s.theme = ["system", "light", "dark","arcade"].includes(raw.theme)
       ? raw.theme
       : "system";
     s.current = ids.has(raw.current) ? raw.current : "q0";

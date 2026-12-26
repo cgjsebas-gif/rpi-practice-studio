@@ -56,7 +56,7 @@ for (const file of [
   "organic-bank.js",
   "organic-finals.js",
   "calculus-finals.js",
-  "course-registry.js","calc2.js","orgo2.js","stem.js",
+  "course-registry.js","calc2.js","orgo2.js","semester-lab.js","stem.js",
   "scope.js",
   "openchemlib.js",
   "molecules.js",
@@ -324,7 +324,7 @@ c.state.filters.source="Back exams";
 c.state.filters.query="velocity";
 assert(c.filtered().length>0 && c.filtered().every(p=>p.sourceId && p.hub==="kinematics" && p.type==="Graph interpretation"));
 c.resetLibrary();
-assert.equal(c.filtered().length,1152);
+assert.equal(c.filtered().length,1163);
 
 c.changeCourse("Organic Chemistry I",true);
 const orgHubs=vm.runInContext('hubs.filter(h=>h.course==="Organic Chemistry I")',c);
@@ -433,7 +433,7 @@ c.finish();
 assert.equal(c.state.session.responses[0].status,"correct");
 console.log("PASS expression feedback and deferred equivalent-answer grading");
 
-const newBank=vm.runInContext('bank.filter(p=>p.courseCode)',c);
+const newBank=vm.runInContext('bank.filter(p=>p.courseCode && p.kind==="choice")',c);
 assert.equal(newBank.length,20);
 const key22={"MATH 1020":"BDCABDCADB","CHEM 2260":"CADBACBDAB"};
 for(const [code,key] of Object.entries(key22)){
@@ -446,7 +446,7 @@ for(const [code,key] of Object.entries(key22)){
   assert.equal(c.StudioRouter.decode("#/course/"+slug+"/practice").page,"library");
   c.changeCourse(p.subject,true);
   c.state.filters.hub=p.hub;
-  assert.equal(c.filtered()[0].id,p.id);
+  assert(c.filtered().some(q=>q.id===p.id));
   c.go("hub",p.hub);
   assert(root.innerHTML.includes(p.title));
   c.start([p.id],"Guided practice");
@@ -479,3 +479,15 @@ assert.equal(listeners.keydown.length,1);
 assert.equal(listeners.hashchange.length,1);
 assert.equal(listeners.popstate.length,1);
 console.log("PASS 20 starter questions, 80 options, linked hubs, review missions, route guards and shortcuts");
+const labRows=vm.runInContext('bank.filter(p=>p.courseCode && p.kind!=="choice")',c);
+assert.equal(labRows.length,11);
+const inputs=["pi/4-1/2","pi/2-1","-1,2,1,-1","pi","pi/2","divergent; limit comparison","conditional","3; (-1,5]","29/48,1/384","1/2","x^3*(ln(x)/3-1/9)+C","cos(x)^5/5-cos(x)^3/3+C","ln(x^2+4)+1.5atan(x/2)+C"];
+for(const p of [...newBank.filter(p=>p.tool==="math"),...labRows]){
+ const raw=p.products?c.MoleculeStudio.encode(p.products.map(({smiles})=>({smiles}))):p.mechanismSteps?c.MechanismStudio.encode({version:1,steps:p.mechanismSteps.map(s=>({arrows:s.expected}))}):inputs.shift();
+ const result=engine.grade(p,raw);
+ assert.equal(result.status,"correct",p.id+" "+raw+" "+JSON.stringify(result));
+ assert.notEqual(engine.grade(p,"").status,"correct");
+ assert.notEqual(engine.grade(p,p.products?c.MoleculeStudio.encode([{smiles:"CC"}]):"42").status,"correct");
+}
+assert.equal(inputs.length,0);
+console.log("PASS typed Calculus II, product and mechanism grading");
