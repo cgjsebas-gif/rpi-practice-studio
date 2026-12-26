@@ -607,3 +607,24 @@
 .heat-cell.qualified { background: var(--accent); border-color: var(--ink) }
 .orbit-dialog, .orbitarium { overflow-wrap: anywhere }
 .orbitarium canvas { max-width: 100% }
+
+/* Atlas sheets pair a left orbital portrait and a right landscape. */
+.orbitarium .planet-grid {grid-template-columns:repeat(auto-fill,minmax(min(100%,235px),1fr))}
+.orbitarium .planet-card {padding:12px;gap:12px;align-items:center}
+.orbitarium .planet-card svg {width:84px;height:84px;overflow:hidden;border-radius:50%;image-rendering:auto}
+.orbitarium .planet-grid:not(.compact) .planet-card {flex-direction:column;align-items:stretch;padding:0 0 16px;overflow:hidden}
+.orbitarium .planet-grid:not(.compact) .planet-card svg {width:100%;height:auto;aspect-ratio:1;border-radius:0;background:#090d1b}
+.orbitarium .planet-grid:not(.compact) .planet-card span {padding:0 16px}
+.orbitarium .planet-profile .surface {width:100%;aspect-ratio:1.34;position:relative;overflow:hidden;background:#090d1b;border:1px solid var(--border);margin:12px auto}
+.orbitarium .surface img {display:block;position:absolute;width:205%;max-width:none;height:auto;right:0;top:50%;translate:0 -50%;transform-origin:75.6% 50%;pointer-events:none}
+.orbitarium .planet-profile.planet--late::after {display:none}
+.orbitarium .planet-profile span,.orbitarium .signal-type {font:600 .82rem/1.6 ui-monospace,monospace}
+.orbitarium .world-story {line-height:1.7;border-bottom:1px solid var(--border);margin:12px 0 18px}
+.orbitarium .reflection {white-space:pre-wrap;line-height:1.7}
+.orbitarium .lecture-log {margin:16px 0;border:1px solid var(--border);padding:12px}
+.orbitarium .lecture-log summary {cursor:pointer;font-weight:650}
+.orbitarium .lecture-log>div {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:8px;margin-top:10px}
+.orbitarium .lecture-log button,.orbit-dialog details button {display:grid;gap:6px;text-align:left;overflow-wrap:anywhere}
+.orbitarium .lecture-log b {font:600 .78rem/1.5 ui-monospace,monospace}
+.orbit-dialog details button {width:100%;margin:8px 0}
+@media(max-width:600px){.orbitarium .planet-profile .surface {aspect-ratio:.9}}

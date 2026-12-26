@@ -10,6 +10,27 @@ test('Invalid records rejected',()=>{for(const p of [null,{}, {id:'x',completed:
 test('Deterministic topic themes and lore',()=>{assert.equal(C.themeFor('Calculus'),'cyber');assert.equal(C.themeFor('Organic Chemistry'),'crystal');assert.equal(C.themeFor('Physics'),'ice');let p=C.normalize({id:'x',title:'HW',completed:true});assert.deepEqual(C.world(p),C.world(p));assert(C.sprite(p).includes('crispEdges'))});
 test('Imported text cannot enter SVG markup',()=>{const p=C.normalize({id:'x',title:'<script>',completed:true,theme:'<script>'});assert(!C.sprite(p).includes('<script>'))});
 test('10,000 records merge without duplication',()=>{const a=Array.from({length:10000},(_,i)=>C.normalize({id:String(i),title:'HW '+i,completed:true}));assert.equal(C.merge(a,a).length,10000)});
-console.log(count+' Orbitarium checks passed');
+
 
 test('Only leading assignment or deadline calendar tags qualify',()=>{for(const title of ['[ASSIGNMENT] HW','[DEADLINE] Exam','[assignment] Quiz'])assert(C.eligible({title}));for(const title of ['Lecture','Office hours','Reminder [ASSIGNMENT]','[DONE] HW',' [DEADLINE] HW','[ASSIGNMENTS] HW']){assert(!C.eligible({title}));assert.equal(C.normalize({id:'x',title,completed:true},'google'),null)}assert(C.normalize({id:'manual',title:'Untagged manual work',completed:true}));assert(!C.completed({title:'[ASSIGNMENT] HW'}))});
+test('Atlas portraits, paired landscapes and persistent names',()=>{
+  const worlds=Object.keys(C.themes).map((theme,i)=>C.world({key:'old-'+i,theme}));
+  assert.equal(new Set(worlds.map(w=>w.src)).size,8);
+  assert.equal(new Set(worlds.map(w=>w.name)).size,worlds.length);
+  worlds.forEach((w,i)=>{
+    assert.equal(w.name,C.world({key:'old-'+i,theme:'forest'}).name);
+    assert(!/\d/.test(w.name));
+    assert.equal(w.bio.split('\n\n').length,2);
+    const png=fs.readFileSync(w.src);
+    assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],[1344,756]);
+  });
+});
+test('A legacy lecture picks one nearby sector and retains it on reimport',()=>{
+  const ps=Array.from({length:25},(_,i)=>({completedAt:i===24?'2026-10-30':'2026-09-03'}));
+  const l={id:'class-1',date:'2026-10-30',title:'Diffusion',reflection:'x'.repeat(100)};
+  const rows=C.lectureRecords([l,l,{...l,id:'short',reflection:'x'.repeat(99)}],ps);
+  assert.equal(rows.length,1);assert.equal(rows[0].sector,1);
+  assert.equal(C.lectureRecords(rows,[])[0].sector,1);
+  assert.equal(C.lectureRecords([{...l,sector:0}],ps)[0].sector,0);
+});
+console.log(count+' Orbitarium checks passed');

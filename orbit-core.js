@@ -198,17 +198,85 @@
       notes: String(e.notes || "").slice(0, 2000),
     };
   }
+  // Each local sprite sheet pairs an orbital portrait with its ground survey.
+  const atlas = {
+    ice:["ice","Cryo-Vexis","emerald auroras over glacial caverns","Ribbons of green light snag on the ice ledges of @. Through the clear floor of the glacier you can watch Frost-Stalkers following the ribbons upside down, taking a little magnetic energy from each passing fold.",
+      "A ribbon that suddenly goes dark marks a feeding pack. The safest way into the lower caves is to wait for their footprints to shine through the ceiling.",
+      "At dawn the smallest cubs sneeze blue sparks. The cave survey began when a pilot mistook a den of six for the lights of a landing strip."],
+    volcanic:["lava","Pyro-Kora","basalt arches and molten cataracts","On @, the bridges were once rivers. Lava hardened around the rushing stream, then the river dropped away beneath it. Cinder-Drakes line the hollow arches with their silicon scales and sleep to the roar of the falls.",
+      "Fresh seams of red metal appear after every eruption. A drake will trade a pebble of the stuff for a cold stone it can tuck beneath an egg.",
+      "A deep note travels across the oldest bridge before a vent opens. The drakes wake in unison and lift their wings just in time to ride the updraft."],
+    forest:["forest","Verdant-9","a jungle of spore lanterns and waterfalls","The forest on @ has no sunset. As daylight leaves the treetops, Lumen-Striders wade into the turquoise pools and brush spores onto the wet roots. Cyan mushrooms light up in their wake, one terrace at a time.",
+      "A trail that leads straight up a waterfall belongs to a calf. Until their first molt, their feet cling to the falling sheet as easily as to bark.",
+      "The oldest lanterns glow only when it rains. Under one enormous tree, researchers have counted a thousand tiny reflections and never found the pool."],
+    cloud:["cloud","Aetheris Prime","floating stations under turquoise rings","At the cloud line of @, anchors point up. Each Cloud-Outpost hangs from a balloon in the still air above the cyclones. Through translucent Sky-Mantas you can see the great cyan rings bend and ripple like light in a glass.",
+      "The crews once strung cable between the outposts. They took it down when the mantas began using it as a harp in the middle of the night.",
+      "Every spring, pilots shut down the buoy lights. Young mantas need an unobstructed view of the rings to find their way to the high currents."],
+    cyber:["brass","Chronos-IV","brass clock towers and circuit catwalks","Every staircase on @ advances one tooth at midnight. Tick-Drones hurry ahead of the moving steps, welding gaps in the brass and engraving a fresh chart of the stars on the underside of each tread.",
+      "The oldest chart shows a sun missing from the sky. Once a year the city stops for one second, and a single shaft of its light reaches the core.",
+      "A traveler descending the central tower walks backward through centuries of night skies. Below the final landing, the gears are still warm from tomorrow."],
+    desert:["desert","Solvana","twin moons over amber dunes and amethyst spires","When the second moon rises on @, Prism-Golems strike the amethyst spires with their knuckles. A note too low to hear travels through the mesas and releases the heat that the crystals held all afternoon.",
+      "Caravans follow the warmest line of sand. By morning the golems have moved on, leaving perfectly hexagonal shelters where they slept.",
+      "One spire rings an octave higher than the rest. Beneath it, tiny glass flowers open for a few minutes each night and close before the sand cools."],
+    ocean:["ocean","Abyssal-Zero","storm seas and luminous coral terraces","A violet bolt hits the sea on @ and keeps going. Beneath the coral shelves, a Volt-Leviathan takes the charge along its spine and dives down the throat of a whirlpool. For an instant the entire reef casts a shadow on the clouds.",
+      "Deep water microphones pick up a soft click before every strike. The pod is calling the storm, and the smallest voice always answers last.",
+      "In calm weather the reef glows with the charge left over from the last squall. Sailors measure the nights until the next storm by the color of the shallows."],
+    storm:["rift","Nyx-Hollow","floating obsidian islands and electric rifts","The core of @ is open to the stars. Islands of obsidian drift apart until a green arc snaps them back together, and Rift-Wisps jump the gap just before the purple crystals on either side begin to sing.",
+      "The wisps steal shadows from passing ships. A captain who returns on the next rotation can usually find theirs folded under a shard of violet glass.",
+      "At the widest crossing a line of small stones hangs perfectly still. Each is held in place by a sleeping wisp, so the crossing vanishes at sunrise."]
+  };
+  const fieldNotes={
+    ice:["The ice here is clear enough to read a map by the light of a buried star.","On @ the northern lights are brightest underfoot.","Old tunnels still carry the sound of last winter’s thaw."],
+    lava:["The island grows a finger’s width on every tide of lava.","Somewhere under the ash lies the first nest, still glowing after nine centuries.","At dusk the cliffs of @ look like the ribs of a great furnace."],
+    forest:["No one on @ has ever seen the forest floor.","The falling water brings a new color of moss each spring.","A single spore can keep a traveler’s tent lit for a week."],
+    brass:["Visitors to @ leave their watches at the gate.","The hour hand on the eastern tower points straight at the oldest star.","Wind these small machines once and they remember a route forever."],
+    ocean:["At low tide the coral clicks in the same rhythm as a heartbeat.","A lighthouse on @ is simply a tall branch of living reef.","Even in a sealed cabin the air tastes faintly of metal."],
+    cloud:["From below, the outposts look like a constellation drifting against the wind.","At noon the rings cast a dozen blue shadows across every deck.","On @ the word for a harbor also means a quiet patch of sky."],
+    desert:["The sand around the spires turns purple for an hour before dawn.","A chipped crystal makes a good compass here, always humming toward the nearest shelter.","The two moons cast separate trails of light down the canyon."],
+    rift:["Local maps include the hour beside every distance.","On @ the surest sign of land is the smell of rain in a sky without clouds.","The glow of the core shines through cracks even in the darkest island."]
+  };
+  const variants={crystal:["storm",27],rose:["desert",-34],fungal:["forest",50],ringed:["cloud",108]};
+  const syllables=[
+    "Ae Ar Bel Cael Cor Dra El Faen Gal Hal Iri Jun Kai Lys Mor Nae Or Pyr Qua Ryl Sol Tar Ura Ves Wyr Xan Yva Zeph",
+    "la ma ve ri na ne si lo th ra li va ro da ni ka sa lu ye fe ta mi",
+    "ris a on eth os yn ea is ar ium en or ia us el ix ir es an ai um as"
+  ].map(s=>s.split(" "));
   function world(p) {
-    const n = hash(p.key),
-      t = themes[p.theme];
-    return {
-      name:
-        ["Astra", "Luma", "Kepler", "Nori", "Vela", "Solara"][n % 6] +
-        "-" +
-        ((n % 997) + 1),
-      seed: n,
-      bio: `Forged by your work on “${p.title}”, this ${["quiet", "restless", "ancient", "newborn", "wandering", "luminous", "mysterious"][n % 7]} world shelters ${t.biome}. Its skies carry ${t.weather}; ${t.creature} preserve each hard-won discovery. ${["A day lasts eighteen Earth hours", "Two small moons keep watch over the horizon", "Its longest season is a year of twilight", "Every thousand nights the oceans glow", "Its mountains hum at sunrise", "A hidden valley records every passing comet", "Its north pole is a garden of frozen stars"][Math.floor(n / 7) % 7]}. Explorers call this the ${p.topic} archive.`,
-    };
+    const seed=hash(p.key);
+    const [family,shift]=Object.hasOwn(variants,p.theme)?variants[p.theme]:[Object.hasOwn(atlas,p.theme)?p.theme:"ice",0];
+    const [art,realm,alt,story,a,b]=atlas[family];
+    const pick=(values,salt)=>values[hash(salt+p.key)%values.length];
+    const [lead,middle,end]=syllables.map((row,i)=>pick(row,"part"+i));
+    const base=lead+middle.replace(/[aeiou]$/,"")+end;
+    const place=pick(["Reach","Vale","Crown","Hollow","Sound","Drift","Veil","Haven","Rise","Deep","Fold","Prime","Crossing","Gate","Watch","Spire"],"place");
+    const prefix=pick(["Far","Upper","Lesser","High","New","Outer","North","Lost"],"prefix");
+    const name=pick([base,base+" "+place,base+"-"+place,prefix+" "+base,pick(["Cryo","Pyro","Sylva","Aero","Helio","Umber","Nyx","Astro"],"root")+"-"+base],"form");
+    const observation=pick(fieldNotes[art],"observation");
+    const bio=story.replace("@",name)+"\n\n"+pick([a,b],"story")+" "+observation.replace("@",name);
+    return {seed,name,bio,realm,alt,src:"world-"+art+".png",hue:shift+(seed%25)-12,flip:!!(seed&64)};
+  }
+  function sprite(p) {
+    const w=world(p);
+    return `<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" viewBox="0 46 654 654" shape-rendering="crispEdges" style="filter:hue-rotate(${w.hue}deg)"><image href="${w.src}" width="1344" height="756" transform="${w.flip?"translate(654 0) scale(-1 1)":""}"/></svg>`;
+  }
+  function lectureRecords(rows,planets){
+    if(!Array.isArray(rows))return [];
+    const dated=planets.map((p,i)=>({time:Date.parse(p.completedAt||p.dueAt),sector:Math.floor(i/24)})).filter(x=>Number.isFinite(x.time));
+    const unique=new Map();
+    for(const l of rows){
+      if(!l||typeof l.reflection!=="string"||l.reflection.trim().length<100)continue;
+      const date=String(l.date||"").slice(0,10),title=String(l.title||"Lecture").slice(0,180);
+      const id=String(l.id||hash(date+title+l.reflection)).slice(0,180);
+      let sector=l.sector;
+      if(!Number.isInteger(sector)||sector<0||sector>833){
+        const time=Date.parse(date);
+        let distance=Infinity;
+        sector=0;
+        for(const d of dated)if(Math.abs(time-d.time)<distance){distance=Math.abs(time-d.time);sector=d.sector}
+      }
+      unique.set(id,{id,date,title,sector,reflection:l.reflection.slice(0,4000)});
+    }
+    return [...unique.values()];
   }
   function merge(current, incoming) {
     const map = new Map(current.map((p) => [p.key, p]));
@@ -216,30 +284,6 @@
       if (p) map.set(p.key, { ...map.get(p.key), ...p });
     }
     return [...map.values()];
-  }
-  function sprite(p) {
-    const t = themes[p.theme],
-      seed = hash(p.key);
-    let r = "";
-    for (let y = 0; y < 20; y++)
-      for (let x = 0; x < 20; x++) {
-        if ((x - 9.5) ** 2 + (y - 9.5) ** 2 > 86) continue;
-        const v = hash(seed + ":" + x + ":" + y);
-        let color = t.colors[v % 11 < 3 ? 2 : x + y > 22 ? 0 : 1];
-        if (seed % 4 === 0 && (y + Math.floor(x / 4)) % 5 === 0)
-          color = t.colors[0];
-        if (seed % 4 === 1 && (x - 7) ** 2 + (y - 7) ** 2 < 10)
-          color = t.colors[2];
-        if (p.theme === "cyber" && (x % 4 === 0 || y % 4 === 0))
-          color = t.colors[0];
-        r += `<rect x="${x}" y="${y}" width="1" height="1" fill="${color}"/>`;
-      }
-    if (p.theme === "ringed" || seed % 5 === 0)
-      r +=
-        '<path d="M0 13 L4 11 M1 15 L18 7 L19 8 L2 16 Z" fill="' +
-        t.colors[2] +
-        '"/>';
-    return `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" shape-rendering="crispEdges">${r}</svg>`;
   }
   function preferences(v={}){
     v=v||{};
@@ -258,7 +302,7 @@
     };
   }
   root.OrbitCore = {
-    preferences,
+    preferences, lectureRecords,
     themes,
     themeFor,
     hash,

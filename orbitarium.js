@@ -126,6 +126,7 @@ window.Orbitarium = (() => {
     });
   }
   reconcileTiming();
+  lectures=C.lectureRecords(lectures,data.planets);
   data.lectures = lectures;
   function timingLabel(p) {
     const t = C.timing(p);
@@ -231,24 +232,27 @@ window.Orbitarium = (() => {
       )}</select></label><label>Submission timing<select onchange="Orbitarium.timingFilter(this.value)">${[["all","All worlds"],["on-time","On-time"],["late","Late (Moon)"],["unknown","Timing unknown"]].map(([v,l])=>`<option value="${v}" ${timingFilter===v ? "selected" : ""}>${l}</option>`).join("")}</select></label><p class="moon-legend">◌ Moon = completed after the due date. Missing dates stay unknown. All-day deadlines end at midnight Eastern.</p><div id="orbit-results"></div>${window.SkillStudio?.satellites() || ""}<p class="orbit-foot">A permanent record of effort. Fictional worlds, real accomplishments.<br>Calendar sync is read-only. A past due date or “confirmed” event is never proof of completion.</p><dialog id="orbit-dialog" class="orbitarium orbit-dialog" aria-labelledby="orbit-dialog-title"></dialog></section>`;
   }
   function list() {
-    return data.planets.filter((p) =>
-      (timingFilter === "all" || C.timing(p).status === timingFilter) && [p.title, p.topic, C.world(p).name]
-        .join(" ")
-        .toLowerCase()
-        .includes(query.toLowerCase()),
-    );
+    const text=query.trim().toLowerCase();
+    return data.planets.filter(p=>{
+      if(timingFilter!=="all" && C.timing(p).status!==timingFilter)return false;
+      if(!text)return true;
+      const w=C.world(p);
+      return [p.title,p.topic,w.name,w.realm,C.themes[p.theme].name].join(" ").toLowerCase().includes(text);
+    });
   }
   function results() {
     cancelAnimationFrame(frame);
     const el = document.getElementById("orbit-results");
     if (!el) return;
     const all = list();
-    page = Math.min(page, Math.max(0, Math.ceil(all.length / 24) - 1));
+    const sectors=query||timingFilter!=="all"?Math.max(1,Math.ceil(all.length/24)):sectorCount();
+    page = Math.min(page,sectors-1);
+    const signals=lectures.map((l,i)=>({l,i})).filter(({l})=>l.sector===page);
     const ps = all.slice(page * 24, (page + 1) * 24);
-    el.innerHTML = `<div class="orbit-sector"><button onclick="Orbitarium.page(-1)" ${page === 0 ? "disabled" : ""}>← Sector</button><span>SECTOR ${page + 1} / ${Math.max(1, Math.ceil(all.length / 24))} · ${all.length} matching worlds</span><button onclick="Orbitarium.page(1)" ${(page + 1) * 24 >= all.length ? "disabled" : ""}>Sector →</button></div>${mode === "solar" ? '<div class="orbit-space"><canvas id="orbit-canvas" width="1000" height="620" aria-label="Animated solar system. Use the planet buttons below to explore."></canvas><div class="space-caption">' + e(centers[centerType()].toUpperCase()) + "<br><small>A COSMOS BUILT BY YOU</small></div></div>" : ""}${!ps.length && (query || timingFilter !== "all") ? '<div class="orbit-empty"><strong>NO WORLDS FOUND</strong><p>Try another assignment, course name or timing filter.</p></div>' : !ps.length ? '<div class="orbit-empty"><strong>UNCHARTED SPACE</strong><p>Finish something, then forge your first planet.<br>No sample achievements are counted as yours.</p><button onclick="Orbitarium.addForm()">＋ Log a completed assignment</button></div>' : ""}<div class="planet-grid ${mode === "solar" ? "compact" : ""}">${ps.map((p, i) => `<button style="--sector:${window.Arcade?.color(p.topic)||'inherit'}" class="planet-card ${p.isLateSubmission ? "planet--late" : ""}" title="${e(timingLabel(p))}" onclick="Orbitarium.open(${page * 24 + i})">${C.sprite(p)}<span><b>${e(C.world(p).name)}</b><small>${e(p.title)}</small><em>${e(C.themes[p.theme].name)} / ${e(p.topic)}</em><small class="moon-label">${e(timingLabel(p))}</small></span></button>`).join("")}</div>`;
-    if (mode === "solar") animate(ps);
+    el.innerHTML = `<div class="orbit-sector"><button onclick="Orbitarium.page(-1)" ${page === 0 ? "disabled" : ""}>← Sector</button><span>SECTOR ${page + 1} / ${sectors} · ${all.length} matching worlds</span><button onclick="Orbitarium.page(1)" ${page+1>=sectors ? "disabled" : ""}>Sector →</button></div>${mode === "solar" ? '<div class="orbit-space"><canvas id="orbit-canvas" width="1000" height="620" aria-label="Animated solar system. Use the lecture log and planet buttons below to explore."></canvas><div class="space-caption">' + e(centers[centerType()].toUpperCase()) + "<br><small>A COSMOS BUILT BY YOU</small></div></div>" : ""}${!ps.length && (query || timingFilter !== "all") ? '<div class="orbit-empty"><strong>NO WORLDS FOUND</strong><p>Try another assignment, course name or timing filter.</p></div>' : !ps.length ? '<div class="orbit-empty"><strong>UNCHARTED SPACE</strong><p>Finish something, then forge your first planet.<br>No sample achievements are counted as yours.</p><button onclick="Orbitarium.addForm()">＋ Log a completed assignment</button></div>' : ""}${lectureLog(signals)}<div class="planet-grid ${mode === "solar" ? "compact" : ""}">${ps.map((p, i) => `<button style="--sector:${window.Arcade?.color(p.topic)||'inherit'}" class="planet-card ${p.isLateSubmission ? "planet--late" : ""}" title="${e(timingLabel(p))}" onclick="Orbitarium.open(${page * 24 + i})">${C.sprite(p)}<span><b>${e(C.world(p).name)}</b><small>${e(p.title)}</small><em>${e(C.themes[p.theme].name)} / ${e(p.topic)}</em><small class="moon-label">${e(timingLabel(p))}</small></span></button>`).join("")}</div>`;
+    if (mode === "solar") animate(ps,signals);
   }
-  function animate(ps) {
+  function animate(ps,signals) {
     const arcade=document.documentElement?.dataset?.theme==="arcade";
     const reduced=["minimal","off"].includes(document.documentElement?.dataset?.fx);
     const still=paused||reduced;
@@ -260,16 +264,16 @@ window.Orbitarium = (() => {
     const canvas = document.getElementById("orbit-canvas");
     if (!canvas) return;
     const ctx = canvas.getContext("2d"),
-      sprites = ps.map((p) => {
+      worlds=ps.map(C.world), portraits=[],
+      sprites = worlds.map((w) => {
         const image = new Image();
-        image.src =
-          "data:image/svg+xml;charset=utf-8," + encodeURIComponent(C.sprite(p));
+        image.src=w.src;
         return image;
       });
     const skillFleet = window.SkillStudio?.completed() || [];
     let t = 0,
       last = -100,
-      positions = [], satellitePositions = [];
+      positions = [], satellitePositions = [], signalPositions=[];
     function draw(now) {
       if (!canvas.isConnected) return;
       if (now - last < 33) {
@@ -295,26 +299,34 @@ window.Orbitarium = (() => {
         ctx.stroke();
       }
       ctx.restore();
-      lectures.slice(-100).forEach((l,i) => {
-        const seed=C.hash(l.id), x=((seed%1000+t*(20+seed%25))%1040)-20, y=((seed>>>10)%620+t*(8+seed%9))%620;
-        ctx.save(); ctx.translate(x,y); ctx.fillStyle=["#bfa58c","#f3d17c","#91b9dc","#c3a7dd"][seed%4];
-        if(seed%2) { ctx.fillRect(-1,-6,2,12); ctx.fillRect(-6,-1,12,2); ctx.fillRect(-2,-2,4,4); }
-        else { ctx.rotate(seed+t); ctx.fillRect(-5,-3,10,6); ctx.fillRect(-3,-5,6,10); ctx.fillStyle="#635d70";ctx.fillRect(0,-2,3,3); }
-        ctx.restore();
-      });
       satellitePositions = window.SkillStudio?.drawSatellites(ctx,t,skillFleet) || [];
       drawCenter(ctx, t);
       ps.forEach((p, i) => {
         let ring = Math.floor(i / 6) + 1,
           angle =
             ((i % 6) * Math.PI) / 3 +
-            (C.hash(p.key) % 100) / 90 +
+            (ring%2)*Math.PI/6 + (worlds[i].seed % 100) / 760 +
             t / (ring * 0.8);
         let x = 500 + Math.cos(angle) * (85 + ring * 84),
           y = 310 + Math.sin(angle) * (40 + ring * 49);
         ctx.imageSmoothingEnabled = false;
-        if (sprites[i].complete && sprites[i].naturalWidth)
-          ctx.drawImage(sprites[i], x - 16, y - 16, 32, 32);
+        if (sprites[i].complete && sprites[i].naturalWidth) {
+          if(!portraits[i]){
+            const tile=document.createElement("canvas");
+            tile.width=tile.height=96;
+            const g=tile.getContext("2d");
+            if(worlds[i].flip){g.translate(96,0);g.scale(-1,1)}
+            g.filter="hue-rotate("+worlds[i].hue+"deg)";
+            g.drawImage(sprites[i],0,46,654,654,0,0,96,96);
+            g.filter="none";
+            g.globalCompositeOperation="destination-in";
+            const fade=g.createRadialGradient(48,48,33,48,48,49);
+            fade.addColorStop(0,"black");fade.addColorStop(1,"transparent");
+            g.fillStyle=fade;g.fillRect(0,0,96,96);
+            portraits[i]=tile;
+          }
+          ctx.drawImage(portraits[i], x-29,y-29,58,58);
+        }
         if (p.isLateSubmission) {
           ctx.save();
           ctx.strokeStyle = light ? "#98623d88" : "#e5ac7288";
@@ -323,10 +335,27 @@ window.Orbitarium = (() => {
           ctx.fillStyle = "#dfb28b"; ctx.fillRect(mx-3,my-5,6,10); ctx.fillRect(mx-5,my-3,10,6);
           ctx.fillStyle = "#9b6255"; ctx.fillRect(mx-2,my-2,3,3); ctx.fillRect(mx+2,my+1,2,2); ctx.restore();
         }
-        ctx.font = "12px monospace";
-        ctx.fillStyle = light ? "#263c5c" : arcade?window.Arcade.color(p.topic):"#d6ecff";
-        ctx.fillText(C.world(p).name, x + 35, y + 4);
         positions[i] = { x, y };
+      });
+      signalPositions=signals.map(({l,i})=>({...drawSignal(ctx,l,t),l,i}));
+      // Reserve room for nearby worlds, moons, lecture markers and the core.
+      const labels=[];
+      ctx.font="600 13px system-ui";
+      ctx.textAlign="center";
+      positions.forEach(({x,y},i)=>{
+        const name=worlds[i].name;
+        const half=Math.min(62,ctx.measureText(name).width/2)+4;
+        const cx=Math.max(half,Math.min(1000-half,x));
+        for(const cy of [y+41,y-41]){
+          if(cy<12||cy>608||Math.abs(cx-500)<half+76&&Math.abs(cy-310)<44)continue;
+          const overlaps=(p,r)=>Math.abs(cx-p.x)<half+r&&Math.abs(cy-p.y)<r+9;
+          if(positions.some((p,j)=>j!==i&&overlaps(p,29))||signalPositions.some(p=>overlaps(p,11))||satellitePositions.some(p=>overlaps(p,15)))continue;
+          if(labels.some(p=>Math.abs(p.x-cx)<p.half+half&&Math.abs(p.y-cy)<19))continue;
+          labels.push({x:cx,y:cy,half});
+          ctx.fillStyle=light?"#263c5c":arcade?window.Arcade.color(ps[i].topic):"#d6ecff";
+          ctx.fillText(name,cx,cy+4,124);
+          break;
+        }
       });
       if (!still) frame = requestAnimationFrame(draw);
     }
@@ -339,29 +368,32 @@ window.Orbitarium = (() => {
       };
     });
     frame = requestAnimationFrame(draw);
-    canvas.onmousemove = (ev) => {
-      const r = canvas.getBoundingClientRect(), x = (ev.clientX-r.left)*1000/r.width, y = (ev.clientY-r.top)*620/r.height;
-      const i = positions.findIndex(p => p && Math.hypot(p.x-x,p.y-y)<32);
-      canvas.title = i < 0 ? "" : ps[i].title + " — " + timingLabel(ps[i]);
+    function hit(ev){
+      const r=canvas.getBoundingClientRect(),x=(ev.clientX-r.left)*1000/r.width,y=(ev.clientY-r.top)*620/r.height;
+      let best, distance=Infinity;
+      function candidate(pos,radius,title,action){
+        const d=Math.hypot(pos.x-x,pos.y-y);
+        if(d<radius&&d<distance){best={title,action};distance=d}
+      }
+      signalPositions.forEach(pos=>candidate(pos,22,pos.l.title+" · "+pos.l.date,()=>lecture(pos.i)));
+      positions.forEach((pos,i)=>candidate(pos,30,worlds[i].name+" · "+ps[i].title+" — "+timingLabel(ps[i]),()=>open(page*24+i)));
+      satellitePositions.forEach(pos=>candidate(pos,23,"Skill satellite",()=>SkillStudio.openSatellite(pos.id)));
+      return best;
+    }
+    canvas.onmousemove=ev=>{
+      const target=hit(ev);
+      canvas.title=target?.title||"";
+      canvas.style.cursor=target?"pointer":"default";
     };
-    canvas.onclick = (ev) => {
-      const r = canvas.getBoundingClientRect(),
-        x = ((ev.clientX - r.left) * 1000) / r.width,
-        y = ((ev.clientY - r.top) * 620) / r.height;
-      const i = positions.findIndex(
-        (p) => p && Math.hypot(p.x - x, p.y - y) < 26,
-      );
-      const satellite = satellitePositions.find(p=>Math.hypot(p.x-x,p.y-y)<23);
-      if(satellite) SkillStudio.openSatellite(satellite.id);
-      else if (i >= 0) open(page * 24 + i);
-    };
+    canvas.onclick=ev=>hit(ev)?.action();
   }
   function modal(title, html) {
     const d = document.getElementById("orbit-dialog"),
       previous = document.activeElement;
     d.onclose = () => previous?.isConnected && previous.focus();
     d.innerHTML = `<div class="dialog-top"><h2 id="orbit-dialog-title">${e(title)}</h2><button onclick="document.getElementById('orbit-dialog').close()" aria-label="Close dialog">✕</button></div>${html}`;
-    d.showModal();
+    d.scrollTop=0;
+    if(!d.open)d.showModal();
   }
   function addForm() {
     modal(
@@ -402,9 +434,74 @@ window.Orbitarium = (() => {
       save();document.getElementById("orbit-dialog").close();render();
     }catch(err){document.getElementById("date-error").textContent=err.message;}};
   }
-  function lectureForm() {
-    modal("LECTURE ATTENDED",`<form id="lecture-form"><label>Course / lecture title<input name="title" required maxlength="180"></label><label>Date attended<input name="date" type="date" required></label><label>What was taught and what you learned (100 characters minimum)<textarea name="reflection" required minlength="100" maxlength="4000"></textarea></label><label class="check"><input type="checkbox" required>I actually attended this lecture.</label><button>Add to my sky</button><p id="lecture-error" role="status"></p></form><h3>Your lecture log</h3>${lectures.slice(-20).reverse().map(l=>`<details><summary>${e(l.date)} · ${e(l.title)}</summary><p>${e(l.reflection)}</p></details>`).join("")}`);
-    document.getElementById("lecture-form").onsubmit=ev=>{ev.preventDefault();const f=Object.fromEntries(new FormData(ev.target));if(f.reflection.trim().length<100){document.getElementById("lecture-error").textContent="Please write at least 100 characters, excluding surrounding spaces.";return;}lectures.push({...f,reflection:f.reflection.trim(),id:crypto.randomUUID()});save();document.getElementById("orbit-dialog").close();render();};
+  const markers=["Comet","Star","Asteroid","Pulsar"];
+  const markerIndex=l=>C.hash(l.id)%markers.length;
+  function sectorCount(){
+    return lectures.reduce((n,l)=>Math.max(n,l.sector+1),Math.max(1,Math.ceil(data.planets.length/24)));
+  }
+  function sectorSelect(selected){
+    return `<label>Home sector<select name="sector">${Array.from({length:sectorCount()},(_,i)=>`<option value="${i}" ${selected===i?"selected":""}>Sector ${i+1}</option>`).join("")}</select></label>`;
+  }
+  function lectureLog(rows){
+    if(!rows.length)return "";
+    return `<details class="lecture-log"><summary>Lecture signals · ${rows.length} in sector ${page+1}</summary><div>${rows.slice().reverse().map(({l,i})=>`<button onclick="Orbitarium.lecture(${i})"><b>${markers[markerIndex(l)]} · ${e(l.date)}</b>${e(l.title)}</button>`).join("")}</div></details>`;
+  }
+  function lecture(i){
+    const l=lectures[i];
+    if(!l)return;
+    modal(l.title,`<p class="signal-type">${markers[markerIndex(l)]} · Sector ${l.sector+1} · ${e(l.date)}</p>
+      <h3>What I learned</h3><p class="reflection">${e(l.reflection)}</p>
+      <form id="move-lecture">${sectorSelect(l.sector)}<button>Save sector</button><p role="status"></p></form>`);
+    document.getElementById("move-lecture").onsubmit=ev=>{
+      ev.preventDefault();
+      const old=l.sector;
+      l.sector=Number(ev.target.elements.sector.value);
+      try{save()}catch(err){l.sector=old;ev.target.querySelector("p").textContent=err.message;return}
+      showSector(l.sector);
+    };
+  }
+  function showSector(n){
+    page=n; query=""; timingFilter="all";
+    savePreferences();
+    document.getElementById("orbit-dialog").close();
+    render();
+  }
+  function lectureForm(){
+    modal("Lecture attended",`<form id="lecture-form">
+      <label>Course / lecture title<input name="title" required maxlength="180" pattern=".*[^ ].*"></label>
+      <label>Date attended<input name="date" type="date" required></label>
+      ${sectorSelect(page)}
+      <label>What was taught and what you learned (100 characters minimum)<textarea name="reflection" required minlength="100" maxlength="4000"></textarea></label>
+      <label class="check"><input type="checkbox" required>I actually attended this lecture.</label>
+      <button>Add to my sky</button><p id="lecture-error" role="status"></p></form>
+      <details><summary>All lecture records · ${lectures.length}</summary>${lectures.map((l,i)=>`<button onclick="Orbitarium.lecture(${i})">Sector ${l.sector+1} · ${e(l.date)} · ${e(l.title)}</button>`).reverse().join("")}</details>`);
+    document.getElementById("lecture-form").onsubmit=ev=>{
+      ev.preventDefault();
+      const f=Object.fromEntries(new FormData(ev.target)),error=document.getElementById("lecture-error");
+      if(!f.title.trim()||f.reflection.trim().length<100){error.textContent="Include a title and at least 100 characters of reflection, excluding surrounding spaces.";return}
+      const sector=Number(f.sector);
+      lectures.push({...f,sector,reflection:f.reflection.trim(),id:crypto.randomUUID()});
+      try{save()}catch(err){lectures.pop();error.textContent=err.message;return}
+      showSector(sector);
+    };
+  }
+  function drawSignal(ctx,l,t){
+    const seed=C.hash(l.id),kind=markerIndex(l);
+    const x=25+((seed%950+t*(14+seed%25))%950),y=25+(((seed>>>10)%570+t*(5+seed%9))%570);
+    ctx.save();ctx.translate(Math.round(x),Math.round(y));
+    const c=["#5ddaff","#ffcf5a","#dc9669","#e29aff"][kind];
+    const rect=(a,b,w,h,color)=>{ctx.fillStyle=color;ctx.fillRect(a,b,w,h)};
+    ctx.shadowColor="#101832";ctx.shadowBlur=4;
+    if(kind===2){
+      rect(-9,-5,17,12,"#84516a");rect(-6,-9,12,18,"#a87162");rect(-8,-6,12,7,c);rect(-5,-8,7,4,"#ffd196");rect(1,-3,4,4,"#704459");rect(-5,3,4,3,"#542e49");
+    }else{
+      if(kind===0)for(let j=1;j<6;j++)rect(-6*j,-3*j-3,7,8-j,"#42cdff"+(240-36*j).toString(16));
+      if(kind===3){ctx.rotate(Math.PI/4);rect(-16,-1,32,2,c)}
+      const r=kind===1?13:8;
+      rect(-2,-r,4,2*r,c);rect(-r,-2,2*r,4,c);rect(-5,-5,10,10,c);rect(-3,-3,6,6,"#fffdea");
+    }
+    ctx.restore();
+    return {x,y};
   }
   function open(i) {
     const p = list()[i];
@@ -412,7 +509,7 @@ window.Orbitarium = (() => {
     const w = C.world(p);
     modal(
       w.name,
-      `<div class="planet-profile ${p.isLateSubmission ? "planet--late" : ""}">${C.sprite(p)}<span>${e(C.themes[p.theme].name)} WORLD</span></div><h3>${e(p.title)}</h3><p>${e(p.topic)}</p><p>Completed: ${e(p.completedAt?.slice(0, 10) || "Date not recorded")}<br>Due: ${e(dueLabel(p.dueAt))}<br>Source: ${e(p.source)}</p><p class="moon-label">${e(timingLabel(p))}</p><button onclick="Orbitarium.editDates(${data.assignments.findIndex(a => a.key === p.key)})">Edit due / submission dates</button><h3>PLANET BIO / FICTIONAL LORE</h3><p>${e(w.bio)}</p><p>${e(p.notes)}</p><label>Change world theme<select id="planet-theme">${options()}</select></label><button id="save-theme">Save theme</button>`,
+      `<div class="planet-profile ${p.isLateSubmission ? "planet--late" : ""}"><div class="surface"><img src="${w.src}" alt="${e(w.alt)}" style="filter:hue-rotate(${w.hue}deg);transform:scaleX(${w.flip?-1:1})"></div><span>${e(w.realm)} · ${e(C.themes[p.theme].name)} / Surface survey</span></div><section class="world-story">${w.bio.split("\n\n").map(text=>`<p>${e(text)}</p>`).join("")}</section><h3>${e(p.title)}</h3><p>${e(p.topic)}</p><p>Completed: ${e(p.completedAt?.slice(0, 10) || "Date not recorded")}<br>Due: ${e(dueLabel(p.dueAt))}<br>Source: ${e(p.source)}</p><p class="moon-label">${e(timingLabel(p))}</p><button onclick="Orbitarium.editDates(${data.assignments.findIndex(a => a.key === p.key)})">Edit due / submission dates</button><p>${e(p.notes)}</p><label>Change world theme<select id="planet-theme">${options()}</select></label><button id="save-theme">Save theme</button>`,
     );
     document.getElementById("planet-theme").value = p.theme;
     document.getElementById("save-theme").onclick = () => {
@@ -451,7 +548,8 @@ window.Orbitarium = (() => {
             C.normalize(p, p.source || "import", p.calendar || "primary"),
           )
           .filter(Boolean);
-        if (!incoming.length && !raw.assignments?.length)
+        const records=C.lectureRecords(raw.lectures,incoming);
+        if (!incoming.length && !raw.assignments?.length && !records.length)
           throw Error(
             "No explicit completed assignments with IDs and titles found.",
           );
@@ -476,10 +574,11 @@ window.Orbitarium = (() => {
         data.planets = data.planets.filter(
           (p) => !data.assignments.some((a) => a.key === p.key && !a.completed),
         );
+        lectures=C.lectureRecords([...lectures,...records],data.planets);
         blocked = false;
         save();
         document.getElementById("orbit-dialog").close();
-        message = `Merged ${incoming.length} completion records. Repeated IDs stay one planet.`;
+        message = `Merged ${incoming.length} completions and ${records.length} lectures. Repeated IDs stay one planet.`;
         render();
       } catch (err) {
         document.getElementById("orbit-import-status").textContent =
@@ -882,7 +981,7 @@ window.Orbitarium = (() => {
     completeMissions,
     startMission,
     setCenter,
-    editDates, lectureForm,
+    editDates, lectureForm, lecture,
     timingFilter: (v) => { timingFilter = ["all","on-time","late","unknown"].includes(v) ? v : "all"; page = 0; savePreferences(); results(); },
     assignmentsView,
     assignmentMount: assignmentResults,
