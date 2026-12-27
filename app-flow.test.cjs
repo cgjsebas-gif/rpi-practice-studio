@@ -56,7 +56,7 @@ for (const file of [
   "organic-bank.js",
   "organic-finals.js",
   "calculus-finals.js",
-  "course-registry.js","calc2.js","orgo2.js","semester-lab.js","stem.js",
+  "course-registry.js","calc2-batch1.js","calc2-batch2.js","calc2.js","orgo2-batch3.js","orgo2-batch4.js","orgo2.js","semester-lab.js","stem.js",
   "scope.js",
   "openchemlib.js",
   "molecules.js",
@@ -324,7 +324,7 @@ c.state.filters.source="Back exams";
 c.state.filters.query="velocity";
 assert(c.filtered().length>0 && c.filtered().every(p=>p.sourceId && p.hub==="kinematics" && p.type==="Graph interpretation"));
 c.resetLibrary();
-assert.equal(c.filtered().length,1163);
+assert.equal(c.filtered().length,1263);
 
 c.changeCourse("Organic Chemistry I",true);
 const orgHubs=vm.runInContext('hubs.filter(h=>h.course==="Organic Chemistry I")',c);
@@ -434,13 +434,13 @@ assert.equal(c.state.session.responses[0].status,"correct");
 console.log("PASS expression feedback and deferred equivalent-answer grading");
 
 const newBank=vm.runInContext('bank.filter(p=>p.courseCode && p.kind==="choice")',c);
-assert.equal(newBank.length,20);
+assert.equal(newBank.length,120);
 const key22={"MATH 1020":"BDCABDCADB","CHEM 2260":"CADBACBDAB"};
 for(const [code,key] of Object.entries(key22)){
  const rows=newBank.filter(p=>p.courseCode===code);
- assert.equal(rows.length,10);
- assert.equal(rows.map(p=>p.answer[0]).join(""),key);
- assert.equal(new Set(rows.map(p=>p.hub)).size,10);
+ assert.equal(rows.length,60);
+ assert.equal(rows.filter(p=>p.id.endsWith("-01")).map(p=>p.answer[0]).join(""),key);
+ assert.equal(new Set(rows.map(p=>p.hub)).size,code==="MATH 1020"?12:10);
  for(const p of rows){
   const slug=c.StudioRouter.slug(p.subject);
   assert.equal(c.StudioRouter.decode("#/course/"+slug+"/practice").page,"library");
@@ -448,7 +448,8 @@ for(const [code,key] of Object.entries(key22)){
   c.state.filters.hub=p.hub;
   assert(c.filtered().some(q=>q.id===p.id));
   c.go("hub",p.hub);
-  assert(root.innerHTML.includes(p.title));
+  assert(vm.runInContext("hubs",c).find(h=>h.id===p.hub).problems.includes(p.id));
+  if(p.id.endsWith("-01"))assert(root.innerHTML.includes(p.title));
   c.start([p.id],"Guided practice");
   assert(!root.innerHTML.includes("Trap —"));
   for(const o of p.options)assert.equal(engine.grade(p,o.value).status,p.answer.includes(o.value)?"correct":"incorrect");
@@ -478,11 +479,11 @@ for(const key of ["1","4","Enter"," ","h","r","Escape"]){
 assert.equal(listeners.keydown.length,1);
 assert.equal(listeners.hashchange.length,1);
 assert.equal(listeners.popstate.length,1);
-console.log("PASS 20 starter questions, 80 options, linked hubs, review missions, route guards and shortcuts");
+console.log("PASS 120 questions, 480 options, linked hubs, review missions, route guards and shortcuts");
 const labRows=vm.runInContext('bank.filter(p=>p.courseCode && p.kind!=="choice")',c);
 assert.equal(labRows.length,11);
 const inputs=["pi/4-1/2","pi/2-1","-1,2,1,-1","pi","pi/2","divergent; limit comparison","conditional","3; (-1,5]","29/48,1/384","1/2","x^3*(ln(x)/3-1/9)+C","cos(x)^5/5-cos(x)^3/3+C","ln(x^2+4)+1.5atan(x/2)+C"];
-for(const p of [...newBank.filter(p=>p.tool==="math"),...labRows]){
+for(const p of [...newBank.filter(p=>p.tool==="math" && p.id.endsWith("-01")),...labRows]){
  const raw=p.products?c.MoleculeStudio.encode(p.products.map(({smiles})=>({smiles}))):p.mechanismSteps?c.MechanismStudio.encode({version:1,steps:p.mechanismSteps.map(s=>({arrows:s.expected}))}):inputs.shift();
  const result=engine.grade(p,raw);
  assert.equal(result.status,"correct",p.id+" "+raw+" "+JSON.stringify(result));
@@ -491,3 +492,121 @@ for(const p of [...newBank.filter(p=>p.tool==="math"),...labRows]){
 }
 assert.equal(inputs.length,0);
 console.log("PASS typed Calculus II, product and mechanism grading");
+const batch=newBank.filter(p=>p.id.includes('-set-'));
+assert.equal(batch.length,25);
+for(const [hub,key] of Object.entries({parts:"BDACB",trig:"CADBC",improper:"ADBCD",polar:"BCADB",comparison:"CADBC"})){
+ const group=batch.filter(p=>p.hub==="calculus-2-"+hub);
+ assert.equal(group.map(p=>p.answer[0]).join(""),key);
+ assert.equal(group.map(p=>p.difficulty).join("/"),"Foundational/Exam-Level/Exam-Level/Exam-Level/Challenge");
+ for(const p of group){
+  assert(p.commonTrap&&p.hint&&p.setup&&p.calculate&&p.sourceTag.includes("Original practice"));
+  c.changeCourse(p.subject,true);
+  Object.assign(c.state.filters,{hub:p.hub,difficulty:p.difficulty,source:p.sourceGroup});
+  assert(c.filtered().some(q=>q.id===p.id));
+ }
+}
+// Midpoint quadrature of the original integrands, independent of the printed primitives.
+const {sin,cos,exp,sqrt,PI,log,asin}=Math;
+function integrate(f,a=0,b=1){
+ const n=100000,dx=(b-a)/n;
+ let total=0;
+ for(let i=0;i<n;i++)total+=f(a+(i+.5)*dx);
+ return total*dx;
+}
+const numerical={
+ parts:[integrate(x=>x*log(x),1,Math.E),integrate(x=>x*x*exp(-2*x)),integrate(x=>exp(x)*sin(x),0,PI),integrate(asin),integrate(x=>x**3*log(1+x*x)/(1+x*x),0,sqrt(Math.E-1))],
+ trig:[integrate(x=>sin(x)**2*cos(x)**3,0,PI/2),integrate(x=>(9-x*x)**(-1.5),0,1.5),integrate(x=>(sin(x)*cos(x))**2,0,PI/2),integrate(x=>(3*x-1)/(x-1)**2,2,3),integrate(x=>(3*x*x+2*x+3)/((x+1)**2*(x*x+1)))],
+ improper:[,,null,integrate(y=>PI*((1+sqrt(y))**2-(1+y)**2))],
+ polar:[,3+log(4),integrate(t=>Math.hypot(6*t,6*t*t)),integrate(t=>4.5*cos(2*t)**2,-PI/4,PI/4),integrate(t=>2*Math.min(sin(t),cos(t))**2,0,PI/2)],
+ comparison:[5/(sqrt(1+5/1e10)+1),Array.from({length:60},(_,i)=>3*(-.4)**(i+1)).reduce((a,b)=>a+b),1.5*(1+.5)]
+};
+for(const p of batch.filter(p=>p.mathKey)){
+ const [,hub,n]=p.id.match(/calculus-2-(.+)-set-(\d+)/);
+ const value=numerical[hub][n-1];
+ assert.equal(engine.grade(p,String(value)).status,"correct",p.id);
+ assert.equal(engine.grade(p,String(value+1)).status,"incorrect",p.id);
+}
+assert(Math.abs(integrate(y=>10*y*(4-y),0,4)-320/3)<1e-6);
+assert(Math.abs(integrate(y=>50*(4-y)*(2+y),0,4)-4000/3)<1e-6);
+console.log("PASS Batch 1 filters, distribution, keys and numerical checks");
+
+// Batch 2: independent fixtures, endpoint inclusions and alternative inputs.
+const set2=newBank.filter(p=>p.id.includes("-study-"));
+assert.equal(set2.length,25);
+for(const [key,letters] of Object.entries({alternating:"ACBDB",power:"CADBD",taylor:"ACBDB",vectors:"CADBC",partials:"ADBCD"})){
+ const rows=set2.filter(p=>p.hub==="calculus-2-"+key);
+ assert.equal(rows.map(p=>p.answer[0]).join(""),letters);
+ assert.equal(rows.map(p=>p.difficulty).join("/"),"Foundational/Exam-Level/Exam-Level/Exam-Level/Challenge");
+ for(const p of rows){
+  c.changeCourse(p.subject,true);
+  Object.assign(c.state.filters,{hub:p.hub,difficulty:p.difficulty,source:p.sourceGroup});
+  assert(c.filtered().some(q=>q.id===p.id));
+  assert.equal(p.scope,p.hub);
+  assert(p.commonTrap&&p.calculate&&p.hint&&p.setup&&p.solution.includes(p.commonTrap));
+  for(const text of [p.hint,p.calculate,p.clarify,p.setup,p.solution,p.prompt,...p.options.map(o=>o.label)]){
+   const html=c.StudioStem.render(text);
+   assert.equal((html.match(/<math /g)||[]).length,text.split("$").length/2-.5,p.id+" "+text);
+  }
+ }
+}
+for(const [index,[r,a,b,ends]] of [[3,-5,1,"()"],[2,1,5,"(]"],[4,-3,5,"[)"],[2,-3,1,"[]"],[3,-1,5,"[]"]].entries()){
+ const p=set2.find(q=>q.id==="calculus-2-power-study-"+(index+1));
+ for(const brackets of ["()","[]","(]","[)"]){
+  const raw=r+"; "+brackets[0]+a+","+b+brackets[1];
+  assert.equal(engine.grade(p,raw).status,ends===brackets?"correct":"incorrect",raw);
+  assert(c.CalculusCheck.preview(raw,p).html.includes("<math"));
+ }
+ assert.equal(engine.grade(p,(r+1)+"; "+ends[0]+a+","+b+ends[1]).status,"incorrect");
+}
+const samples2={
+ "alternating-study-1":"absolutely convergent",
+ "taylor-study-1":"81/24",
+ "taylor-study-2":"1-1/2+1/3-1/4",
+ "taylor-study-3":"1/120-1/24",
+ "taylor-study-4":"1/2-1/24+1/320,1/(2^7*42)",
+ "taylor-study-5":"5/(3*32*120)+1/(128*7)",
+ "vectors-study-1":"sqrt(6^2+8^2)-sqrt(25)",
+ "vectors-study-4":"2,2,0,2/sqrt(17),2/sqrt(17),3/sqrt(17)",
+ "vectors-study-5":String(integrate(t=>Math.hypot(cos(t)-t*sin(t),sin(t)+t*cos(t),t),0,2)),
+ "partials-study-3":"2,3,3",
+ "partials-study-4":"4+0.04/2-0.03",
+ // Substitution gives (1+t²)² exp(2t)+2t. Double the quadratic coefficient.
+ "partials-study-5":"2*(2+2)"
+};
+for(const [suffix,input] of Object.entries(samples2)){
+ const p=set2.find(q=>q.id==="calculus-2-"+suffix);
+ assert.equal(engine.grade(p,input).status,"correct",suffix);
+ assert.notEqual(engine.grade(p,"123").status,"correct");
+}
+console.log("PASS 25 Batch 2 keys, guidance, MathML, filters, all endpoint types and typed inputs");
+
+// CHEM 2260: first five topics. Keep this independent of the registration order.
+const organic3=newBank.filter(p=>p.id.startsWith("organic-chemistry-2-")&&p.id.includes("-exam-"));
+assert.equal(organic3.length,25);
+assert.equal(organic3.filter(p=>p.scheme).length,16);
+const organic4=newBank.filter(p=>p.id.startsWith("organic-chemistry-2-")&&p.id.includes("-final-"));
+assert.equal(organic4.length,25);
+assert.equal(organic4.filter(p=>p.scheme).length,17);
+const organicKeys={
+ diels:"BDACB",aromatic:"DACBD",eas:"CADBC",nas:"ADBCA",carbonyl:"BCADA",
+ acyl:"BDACD",enolate:"CADBA",conjugate:"DBCAD",amines:"BCDAB",spectra:"ACBDC"
+};
+for(const [key,letters] of Object.entries(organicKeys)){
+ const rows=[...organic3,...organic4].filter(p=>p.hub==="organic-chemistry-2-"+key);
+ assert.equal(rows.map(p=>p.answer[0]).join(""),letters,key);
+ assert.equal(rows.map(p=>p.difficulty).join("/"),"Foundational/Exam-Level/Exam-Level/Exam-Level/Challenge");
+ for(const p of rows){
+  assert.equal(p.course,"Organic Chemistry II");
+  assert.equal(p.hub,p.scope);
+  assert.equal(new Set(p.options.map(o=>o.label.slice(3).trim())).size,4);
+  assert(p.hint&&p.setup&&p.calculate&&p.commonTrap&&p.sourceTag.includes('Original practice'));
+  assert(p.solution.startsWith("1. ")&&p.solution.includes("\n2. ")&&p.solution.endsWith(p.commonTrap));
+  if(p.scheme)assert(p.scheme.start&&p.scheme.smiles&&p.scheme.above&&p.scheme.below);
+  c.changeCourse(p.subject,true);
+  Object.assign(c.state.filters,{hub:p.hub,difficulty:p.difficulty,source:p.sourceGroup});
+  const group=c.filtered();
+  assert(group.some(q=>q.id===p.id));
+  assert.equal(group.length,p.difficulty==="Exam-Level"?3:1);
+ }
+}
+console.log("PASS Batch 3 and 4 keys, chemistry hub membership, tiered help, source and difficulty filters");

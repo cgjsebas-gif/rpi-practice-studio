@@ -267,6 +267,13 @@
     const w=world(p);
     return `<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" viewBox="0 46 654 654" shape-rendering="crispEdges" style="filter:hue-rotate(${w.hue}deg)"><image href="${w.src}" width="1344" height="756" transform="${w.flip?"translate(654 0) scale(-1 1)":""}"/></svg>`;
   }
+  const sectorLimits=Object.freeze({satellites:8,lectures:12});
+  function lectureSlot(rows,preferred=0,except=null){
+    const used=new Map();
+    for(const l of rows)if(l!==except)used.set(l.sector,(used.get(l.sector)||0)+1);
+    while((used.get(preferred)||0)>=sectorLimits.lectures)preferred++;
+    return preferred;
+  }
   function lectureRecords(rows,planets){
     if(!Array.isArray(rows))return [];
     const dated=planets.map((p,i)=>({time:Date.parse(p.completedAt||p.dueAt),sector:Math.floor(i/24)})).filter(x=>Number.isFinite(x.time));
@@ -284,7 +291,17 @@
       }
       unique.set(id,{id,date,title,sector,reflection:l.reflection.slice(0,4000)});
     }
-    return [...unique.values()];
+    const result=[...unique.values()],counts=new Map(),overflow=[];
+    for(const l of result){
+      const n=counts.get(l.sector)||0;
+      if(n<sectorLimits.lectures)counts.set(l.sector,n+1);
+      else overflow.push(l);
+    }
+    for(const l of overflow){
+      while(counts.get(l.sector)>=sectorLimits.lectures)l.sector++;
+      counts.set(l.sector,(counts.get(l.sector)||0)+1);
+    }
+    return result;
   }
   function merge(current, incoming) {
     const map = new Map(current.map((p) => [p.key, p]));
@@ -310,7 +327,7 @@
     };
   }
   root.OrbitCore = {
-    preferences, lectureRecords,
+    preferences, lectureRecords, sectorLimits, lectureSlot,
     themes,
     themeFor,
     hash,

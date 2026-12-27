@@ -34,3 +34,11 @@ test('A legacy lecture picks one nearby sector and retains it on reimport',()=>{
   assert.equal(C.lectureRecords([{...l,sector:0}],ps)[0].sector,0);
 });
 console.log(count+' Orbitarium checks passed');
+test("Lecture capacity survives import, duplicates and manual placement",()=>{
+ const rows=Array.from({length:25},(_,i)=>({id:String(i),sector:0,reflection:"x".repeat(101)}));
+ const placed=C.lectureRecords([...rows,rows[0]],[]);
+ assert.deepEqual([0,1,2].map(n=>placed.filter(l=>l.sector===n).length),[12,12,1]);
+ assert.equal(C.lectureSlot(placed),2);
+ assert.equal(C.lectureSlot(placed,0,placed[1]),0);
+ assert.deepEqual(C.lectureRecords(placed,[]),placed);
+});

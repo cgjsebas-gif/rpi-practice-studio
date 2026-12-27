@@ -1,7 +1,7 @@
 // Offline MathML for a bounded subset of authored TeX. Unknown syntax stays readable.
 window.StudioStem=(()=>{
   const escape=s=>String(s??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#39;");
-  const symbols={int:"∫",sum:"∑",infty:"∞",pi:"π",theta:"θ",to:"→",le:"≤",ge:"≥",cdot:"·",pm:"±",times:"×",ne:"≠"};
+  const symbols={int:"∫",sum:"∑",infty:"∞",pi:"π",theta:"θ",to:"→",le:"≤",ge:"≥",cdot:"·",pm:"±",times:"×",ne:"≠",lvert:"|",rvert:"|",lVert:"‖",rVert:"‖",partial:"∂"};
   function formula(src){
     try{
       if(src.length>800)throw Error();
@@ -15,13 +15,14 @@ window.StudioStem=(()=>{
           if(ts[i++]!=="}")throw Error();
           return "<mrow>"+content+"</mrow>";
         }
+        if(t==="\\vec")return "<mover accent='true'>"+atom()+"<mo>→</mo></mover>";
         if(t==="\\frac")return "<mfrac>"+atom()+atom()+"</mfrac>";
         if(t==="\\sqrt")return "<msqrt>"+atom()+"</msqrt>";
         if(t==="\\,")return '<mspace width=".2em"/>';
         if(t.startsWith("\\")){
           const k=t.slice(1);
           if(Object.hasOwn(symbols,k))return "<mo>"+symbols[k]+"</mo>";
-          if(/^(ln|sin|cos|tan|sec|arctan|lim|log|exp)$/.test(k))return '<mrow><mspace width=".15em"/><mi mathvariant="normal">'+k+'</mi></mrow>';
+          if(/^(ln|arcsin|sin|cos|tan|sec|arctan|lim|log|exp)$/.test(k))return '<mrow><mspace width=".15em"/><mi mathvariant="normal">'+k+'</mi></mrow>';
           throw Error();
         }
         const tag=/^\d/.test(t)?"mn":/^[a-zA-Z]$/.test(t)?"mi":"mo";

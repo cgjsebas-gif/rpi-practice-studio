@@ -427,10 +427,9 @@ window.SkillStudio = (() => {
       bio: `Built through your work on “${item.title}”, this research satellite ${research}. Its crew of ${["clockwork owls", "silicon salamanders", "starlight botanists"][i % 3]} turns each discovery into a new chapter of the ${item.title} archive. Fictional research; a real learning milestone.`,
     };
   }
-  function satellites() {
+  function satellites(done=completed()) {
     try {
-      const s = read(),
-        done = items.filter((x) => s.entries[x.id]?.done);
+      read();
       return `<section class="skill-satellites"><h2>Research satellites · ${done.length}</h2><p>Completed skills launch research stations. <button onclick="go('skills')">Open Skills & Certifications</button></p><div class="skill-satellite-grid">${
         done
           .map((x) => {
@@ -439,7 +438,7 @@ window.SkillStudio = (() => {
             return `<button type="button" class="station-card" onclick="SkillStudio.openSatellite('${x.id}')"><canvas data-station="${i}" width="90" height="64" aria-hidden="true"></canvas><strong>${esc(b.name)}</strong><span>${esc(x.title)}</span></button>`;
           })
           .join("") ||
-        "<p>Your first completed checklist item will launch a satellite here.</p>"
+        "<p>No satellites in this sector yet.</p>"
       }</div></section>`;
     } catch {
       return "<p>Skills data needs recovery; export a backup before editing.</p>";
@@ -478,7 +477,7 @@ window.SkillStudio = (() => {
   function completed() {
     try {
       const s = read();
-      return items.filter((x) => s.entries[x.id]?.done);
+      return items.filter(x=>s.entries[x.id]?.done).sort((a,b)=>Date.parse(s.entries[a.id].completed)-Date.parse(s.entries[b.id].completed));
     } catch {
       return [];
     }

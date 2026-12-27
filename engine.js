@@ -248,7 +248,7 @@ const StudyEngine = (() => {
     if(builder && typeof builder==="object"){
       if(Array.isArray(builder.topics))s.builder.topics=builder.topics.filter(id=>hs.has(id));
       if(builder.mode==="Practice exam")s.builder.mode=builder.mode;
-      if(["All","Core","Foundation","Integration"].includes(builder.difficulty))s.builder.difficulty=builder.difficulty;
+      if(["All","Core","Foundation","Integration","Foundational","Exam-Level","Challenge"].includes(builder.difficulty))s.builder.difficulty=builder.difficulty;
       if(Number.isInteger(builder.minutes)&&builder.minutes>=0&&builder.minutes<=240)s.builder.minutes=builder.minutes;
       if(Number.isInteger(builder.count)&&builder.count>=1&&builder.count<=100)s.builder.count=builder.count;
     }

@@ -228,7 +228,7 @@ window.CalculusCheck = (() => {
       return e.at(0,0)[0];
     });
     const html=interval?displays[0]+"<mo>;</mo><mo>"+match[2]+"</mo>"+displays.slice(1).join("<mo>,</mo>")+"<mo>"+match[5]+"</mo>":displays.join("<mo>,</mo>");
-    return {ok:values.every((v,i)=>close(v,p.expected[i]))&&(!interval||match[2]==="("&&match[5]==="]"),html:'<math display="block">'+html+'</math>'};
+    return {ok:values.every((v,i)=>close(v,p.expected[i]))&&(!interval||match[2]+match[5]===(p.brackets??"(]")),html:'<math display="block">'+html+'</math>'};
   }
   function check(p,raw){
     const rule=rules.get(p.id);
