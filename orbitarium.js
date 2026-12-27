@@ -158,21 +158,30 @@ window.Orbitarium = (() => {
     Object.entries(C.themes)
       .map(([k, v]) => `<option value="${k}">${v.name}</option>`)
       .join("");
-  const centers = {
-    auto: "Vary by sector",
-    blackhole: "Black hole",
-    binary: "Binary stars",
-    nebula: "Nebula core",
-    pulsar: "Pulsar",
-    sun: "Amber star",
+  const catalogue = {
+    blackhole:["Singularity-0","Supermassive black hole","The dead sector has a sunrise that never ends. Light from the far side of Singularity-0 bends over the abyss and returns as two amber arcs. A ship skimming the bright inner edge can lose a year at home before its coffee cools."],
+    binary:["Twin-Solis","Binary stars","Azurea, the blue giant, and Ignis, its crimson companion, trade hot gas across a braided bridge of plasma. When their magnetic fields meet, every west-facing window in the system catches a second twilight in blue and gold."],
+    quasar:["Quasar-X9","Relativistic quasar","Two cyan jets cut through the violet accretion disk of Quasar-X9. A pilot lost in the dust can take a bearing from either jet. The light reaching the outer docks today began its journey before those docks had a name."],
+    pulsar:["Pulse-77","Millisecond pulsar","This city-sized remnant packs more mass than a sun into a sphere of spinning neutron matter. As its beams sweep past, a radio tick reaches every receiver in the sector. Even the oldest freighters still set their clocks by Pulse-77."],
+    sun:["Helios-Forge","Dyson-ring star","An ancient network of gunmetal collectors circles a golden star. Each blue light crossing the trusses marks a packet of energy bound for a research outpost. The collectors have outlived their builders, yet every morning the grid wakes on schedule."],
+    nebula:["Prism-Remnant","White dwarf and planetary nebula","The white ember inside Prism-Remnant once filled this sky. Its discarded atmosphere now expands in turquoise, pink and violet shells. Each luminous ripple tells astronomers when another layer of the old giant slipped free."],
+    red:["Hyperion-Red","Red supergiant","Gold breaks through the crimson surface in enormous boiling cells. Coronal loops rise above them like bridges, bright enough to cast shadows across the outer moons. Outpost crews keep a continuous watch for the first signs of collapse."],
+    rift:["Rift-Zero","Spacetime wormhole","Survey lines bend into a lime and violet spiral near Rift-Zero. No probe has mapped the far aperture. Last night a receiver picked up a perfect copy of tomorrow’s dispatch, signed by a station that was never built."]
   };
-  function centerType() {
-    return data.center !== "auto" && centers[data.center]
-      ? data.center
-      : ["blackhole", "binary", "nebula", "pulsar", "sun"][page % 5];
+  const sequence=Object.keys(catalogue);
+  const centers={auto:"Vary by sector",...Object.fromEntries(sequence.map(k=>[k,catalogue[k][0]+" · "+catalogue[k][1]]))};
+  function centerType(){
+    return Object.hasOwn(catalogue,data.center)?data.center:sequence[page%sequence.length];
+  }
+  function inspectCenter(){
+    const type=centerType(),[name,kind,story]=catalogue[type];
+    modal(name,`<div class="surface stellar"><img alt="${kind}" src="core-${type}.png"></div>
+      <div class="survey-line"><strong>${kind}</strong><button type="button" class="scene-fx">FX</button></div>
+      <p>${story}</p>`);
+    window.OrbitMotion.viewer(document.getElementById("orbit-dialog"),null,type);
   }
   function setCenter(v) {
-    if (!centers[v]) return;
+    if (!Object.hasOwn(centers,v)) return;
     data.center = v;
     try {
       save();
@@ -180,44 +189,6 @@ window.Orbitarium = (() => {
     } catch (err) {
       message = err.message;
     }
-  }
-  function drawCenter(ctx, t) {
-    const type = centerType();
-    ctx.save(); ctx.translate(500,310);
-    if(type !== "binary") ctx.rotate(t * (type === "pulsar" ? 2.5 : .45));
-    const pulse=1+.07*Math.sin(t*5); ctx.scale(pulse,pulse); ctx.translate(-500,-310);
-    for (let y = -64; y <= 64; y += 4)
-      for (let x = -80; x <= 80; x += 4) {
-        const d = Math.hypot(x, y),
-          ring = Math.hypot(x / 1.6, y / 0.5);
-        let color = "";
-        if (type === "blackhole") {
-          if (ring > 35 && ring < 50) color = ring < 41 ? "#fff0b8" : "#e98b66";
-          if (d < 24) color = "#03040b";
-          else if (d < 29) color = "#ba95f3";
-        } else if (type === "binary") {
-          const d1 = Math.hypot(x - 29 * Math.cos(t), y - 17 * Math.sin(t)),
-            d2 = Math.hypot(x + 29 * Math.cos(t), y + 17 * Math.sin(t));
-          if (d1 < 20) color = d1 < 13 ? "#fff3bb" : "#f4ac62";
-          if (d2 < 15) color = d2 < 10 ? "#e6ffff" : "#74bfe9";
-        } else if (type === "nebula") {
-          const noise = C.hash(x + ":" + y) % 17;
-          if (d < 55 && noise < 11)
-            color = ["#835fa7", "#42688e", "#b976b3", "#93d0d1"][noise % 4];
-          if (d < 12) color = "#fff0da";
-        } else if (type === "pulsar") {
-          if (Math.abs(x) < 5 && Math.abs(y) < 61) color = "#74d5ef";
-          if (d < 22) color = "#6f9fef";
-          if (d < 13) color = "#efffff";
-        } else {
-          if (d < 32) color = d < 23 ? "#ffe6a3" : "#f4a547";
-        }
-        if (color) {
-          ctx.fillStyle = color;
-          ctx.fillRect(500 + x, 310 + y, 4, 4);
-        }
-      }
-    ctx.restore();
   }
   function view() {
     return `<section class="orbitarium"><header class="orbit-head"><span class="orbit-kicker">MISSION CONTROL / YOUR COMPLETION COSMOS</span><h1 id="main-heading" tabindex="-1">ORBITARIUM<span class="blink">_</span></h1><p>Every finished assignment becomes a world worth exploring.</p><div class="orbit-actions"><button onclick="Orbitarium.addForm()">＋ Forge a planet</button><button onclick="Orbitarium.lectureForm()">＋ Lecture attended</button><button onclick="Orbitarium.syncForm()">↻ Assignments & calendar</button><button onclick="Orbitarium.importForm()">⇧ Import completions</button><button onclick="Orbitarium.exportData()">⇩ Backup galaxy</button></div></header>${window.StudyConsistency?.card() || ""}<div class="orbit-hud"><b>${data.planets.length} WORLDS DISCOVERED</b><span>LOCAL LOG · PRIVATE ON THIS DEVICE</span></div><p id="orbit-status" role="status">${e(message)}</p><div class="orbit-tools"><label>Search galaxy<input id="orbit-search" type="search" value="${e(query)}" oninput="Orbitarium.search(this.value)" placeholder="Assignment, course, planet…"></label><button onclick="Orbitarium.mode()">${mode === "solar" ? "▦ Galaxy grid" : "◎ Solar system"}</button><button onclick="Orbitarium.pause()">${paused ? "▶ Resume orbits" : "Ⅱ Pause orbits"}</button></div><label>Galaxy center<select onchange="Orbitarium.setCenter(this.value)">${Object.entries(
@@ -249,7 +220,8 @@ window.Orbitarium = (() => {
     page = Math.min(page,sectors-1);
     const signals=lectures.map((l,i)=>({l,i})).filter(({l})=>l.sector===page);
     const ps = all.slice(page * 24, (page + 1) * 24);
-    el.innerHTML = `<div class="orbit-sector"><button onclick="Orbitarium.page(-1)" ${page === 0 ? "disabled" : ""}>← Sector</button><span>SECTOR ${page + 1} / ${sectors} · ${all.length} matching worlds</span><button onclick="Orbitarium.page(1)" ${page+1>=sectors ? "disabled" : ""}>Sector →</button></div>${mode === "solar" ? '<div class="orbit-space"><canvas id="orbit-canvas" width="1000" height="620" aria-label="Animated solar system. Use the lecture log and planet buttons below to explore."></canvas><div class="space-caption">' + e(centers[centerType()].toUpperCase()) + "<br><small>A COSMOS BUILT BY YOU</small></div></div>" : ""}${!ps.length && (query || timingFilter !== "all") ? '<div class="orbit-empty"><strong>NO WORLDS FOUND</strong><p>Try another assignment, course name or timing filter.</p></div>' : !ps.length ? '<div class="orbit-empty"><strong>UNCHARTED SPACE</strong><p>Finish something, then forge your first planet.<br>No sample achievements are counted as yours.</p><button onclick="Orbitarium.addForm()">＋ Log a completed assignment</button></div>' : ""}${lectureLog(signals)}<div class="planet-grid ${mode === "solar" ? "compact" : ""}">${ps.map((p, i) => `<button style="--sector:${window.Arcade?.color(p.topic)||'inherit'}" class="planet-card ${p.isLateSubmission ? "planet--late" : ""}" title="${e(timingLabel(p))}" onclick="Orbitarium.open(${page * 24 + i})">${C.sprite(p)}<span><b>${e(C.world(p).name)}</b><small>${e(p.title)}</small><em>${e(C.themes[p.theme].name)} / ${e(p.topic)}</em><small class="moon-label">${e(timingLabel(p))}</small></span></button>`).join("")}</div>`;
+    el.innerHTML = `<div class="orbit-sector"><button onclick="Orbitarium.page(-1)" ${page === 0 ? "disabled" : ""}>← Sector</button><span>SECTOR ${page + 1} / ${sectors} · ${all.length} matching worlds</span><button onclick="Orbitarium.page(1)" ${page+1>=sectors ? "disabled" : ""}>Sector →</button></div>${mode === "solar" ? '<div class="orbit-space"><canvas id="orbit-canvas" width="1000" height="620" aria-label="Animated solar system. Use the lecture log and planet buttons below to explore."></canvas><div class="space-caption">' + e(catalogue[centerType()][0].toUpperCase()) + "</div></div>" : ""}${!ps.length && (query || timingFilter !== "all") ? '<div class="orbit-empty"><strong>NO WORLDS FOUND</strong><p>Try another assignment, course name or timing filter.</p></div>' : !ps.length ? '<div class="orbit-empty"><strong>UNCHARTED SPACE</strong><p>Finish something, then forge your first planet.<br>No sample achievements are counted as yours.</p><button onclick="Orbitarium.addForm()">＋ Log a completed assignment</button></div>' : ""}<button class="core-link" type="button" onclick="Orbitarium.inspectCenter()">✦ Explore ${e(catalogue[centerType()][0])} →</button>${lectureLog(signals)}<div class="planet-grid ${mode === "solar" ? "compact" : ""}">${ps.map((p, i) => `<button style="--sector:${window.Arcade?.color(p.topic)||'inherit'}" class="planet-card ${p.isLateSubmission ? "planet--late" : ""}" title="${e(timingLabel(p))}" onclick="Orbitarium.open(${page * 24 + i})">${C.sprite(p)}<span><b>${e(C.world(p).name)}</b><small>${e(p.title)}</small><em>${e(C.themes[p.theme].name)} / ${e(p.topic)}</em><small class="moon-label">${e(timingLabel(p))}</small></span></button>`).join("")}</div>`;
+    window.OrbitMotion?.portraits(el);
     if (mode === "solar") animate(ps,signals);
   }
   function animate(ps,signals) {
@@ -274,6 +246,15 @@ window.Orbitarium = (() => {
     let t = 0,
       last = -100,
       positions = [], satellitePositions = [], signalPositions=[];
+    const type=centerType();
+    function redraw(){
+      if(still&&canvas.isConnected){
+        cancelAnimationFrame(frame);
+        last=-100;
+        frame=requestAnimationFrame(draw);
+      }
+    }
+    const core=window.OrbitMotion.center(type,104,redraw);
     function draw(now) {
       if (!canvas.isConnected) return;
       if (now - last < 33) {
@@ -300,7 +281,9 @@ window.Orbitarium = (() => {
       }
       ctx.restore();
       satellitePositions = window.SkillStudio?.drawSatellites(ctx,t,skillFleet) || [];
-      drawCenter(ctx, t);
+      const size=type==="binary"||type==="blackhole"?148:126;
+      ctx.imageSmoothingEnabled=false;
+      ctx.drawImage(core(t*11),500-size/2,310-size/2,size,size);
       ps.forEach((p, i) => {
         let ring = Math.floor(i / 6) + 1,
           angle =
@@ -313,16 +296,16 @@ window.Orbitarium = (() => {
         if (sprites[i].complete && sprites[i].naturalWidth) {
           if(!portraits[i]){
             const tile=document.createElement("canvas");
-            tile.width=tile.height=96;
+            tile.width=tile.height=58;
             const g=tile.getContext("2d");
-            if(worlds[i].flip){g.translate(96,0);g.scale(-1,1)}
+            if(worlds[i].flip){g.translate(58,0);g.scale(-1,1)}
             g.filter="hue-rotate("+worlds[i].hue+"deg)";
-            g.drawImage(sprites[i],0,46,654,654,0,0,96,96);
+            g.drawImage(sprites[i],0,46,654,654,0,0,58,58);
             g.filter="none";
             g.globalCompositeOperation="destination-in";
-            const fade=g.createRadialGradient(48,48,33,48,48,49);
+            const fade=g.createRadialGradient(29,29,20,29,29,30);
             fade.addColorStop(0,"black");fade.addColorStop(1,"transparent");
-            g.fillStyle=fade;g.fillRect(0,0,96,96);
+            g.fillStyle=fade;g.fillRect(0,0,58,58);
             portraits[i]=tile;
           }
           ctx.drawImage(portraits[i], x-29,y-29,58,58);
@@ -347,7 +330,7 @@ window.Orbitarium = (() => {
         const half=Math.min(62,ctx.measureText(name).width/2)+4;
         const cx=Math.max(half,Math.min(1000-half,x));
         for(const cy of [y+41,y-41]){
-          if(cy<12||cy>608||Math.abs(cx-500)<half+76&&Math.abs(cy-310)<44)continue;
+          if(cy<12||cy>608||Math.abs(cx-500)<half+76&&Math.abs(cy-310)<69)continue;
           const overlaps=(p,r)=>Math.abs(cx-p.x)<half+r&&Math.abs(cy-p.y)<r+9;
           if(positions.some((p,j)=>j!==i&&overlaps(p,29))||signalPositions.some(p=>overlaps(p,11))||satellitePositions.some(p=>overlaps(p,15)))continue;
           if(labels.some(p=>Math.abs(p.x-cx)<p.half+half&&Math.abs(p.y-cy)<19))continue;
@@ -359,15 +342,8 @@ window.Orbitarium = (() => {
       });
       if (!still) frame = requestAnimationFrame(draw);
     }
-    sprites.forEach((img) => {
-      img.onload = () => {
-        if (still) {
-          last = -100;
-          frame = requestAnimationFrame(draw);
-        }
-      };
-    });
-    frame = requestAnimationFrame(draw);
+    sprites.forEach(img=>{img.onload=redraw});
+    frame=requestAnimationFrame(draw);
     function hit(ev){
       const r=canvas.getBoundingClientRect(),x=(ev.clientX-r.left)*1000/r.width,y=(ev.clientY-r.top)*620/r.height;
       let best, distance=Infinity;
@@ -378,6 +354,7 @@ window.Orbitarium = (() => {
       signalPositions.forEach(pos=>candidate(pos,22,pos.l.title+" · "+pos.l.date,()=>lecture(pos.i)));
       positions.forEach((pos,i)=>candidate(pos,30,worlds[i].name+" · "+ps[i].title+" — "+timingLabel(ps[i]),()=>open(page*24+i)));
       satellitePositions.forEach(pos=>candidate(pos,23,"Skill satellite",()=>SkillStudio.openSatellite(pos.id)));
+      candidate({x:500,y:310},60,catalogue[type][0],inspectCenter);
       return best;
     }
     canvas.onmousemove=ev=>{
@@ -388,6 +365,7 @@ window.Orbitarium = (() => {
     canvas.onclick=ev=>hit(ev)?.action();
   }
   function modal(title, html) {
+    window.OrbitMotion?.clear();
     const d = document.getElementById("orbit-dialog"),
       previous = document.activeElement;
     d.onclose = () => previous?.isConnected && previous.focus();
@@ -509,8 +487,9 @@ window.Orbitarium = (() => {
     const w = C.world(p);
     modal(
       w.name,
-      `<div class="planet-profile ${p.isLateSubmission ? "planet--late" : ""}"><div class="surface"><img src="${w.src}" alt="${e(w.alt)}" style="filter:hue-rotate(${w.hue}deg);transform:scaleX(${w.flip?-1:1})"></div><span>${e(w.realm)} · ${e(C.themes[p.theme].name)} / Surface survey</span></div><section class="world-story">${w.bio.split("\n\n").map(text=>`<p>${e(text)}</p>`).join("")}</section><h3>${e(p.title)}</h3><p>${e(p.topic)}</p><p>Completed: ${e(p.completedAt?.slice(0, 10) || "Date not recorded")}<br>Due: ${e(dueLabel(p.dueAt))}<br>Source: ${e(p.source)}</p><p class="moon-label">${e(timingLabel(p))}</p><button onclick="Orbitarium.editDates(${data.assignments.findIndex(a => a.key === p.key)})">Edit due / submission dates</button><p>${e(p.notes)}</p><label>Change world theme<select id="planet-theme">${options()}</select></label><button id="save-theme">Save theme</button>`,
+      `<div class="planet-profile ${p.isLateSubmission ? "planet--late" : ""}"><div class="surface"><img src="${w.src}" alt="${e(w.alt)}" style="filter:hue-rotate(${w.hue}deg);transform:scaleX(${w.flip?-1:1})"></div><div class="survey-line"><span>${e(w.realm)} · ${e(C.themes[p.theme].name)} / Surface survey</span><button type="button" class="scene-fx">FX</button></div></div><section class="world-story">${w.bio.split("\n\n").map(text=>`<p>${e(text)}</p>`).join("")}</section><h3>${e(p.title)}</h3><p>${e(p.topic)}</p><p>Completed: ${e(p.completedAt?.slice(0, 10) || "Date not recorded")}<br>Due: ${e(dueLabel(p.dueAt))}<br>Source: ${e(p.source)}</p><p class="moon-label">${e(timingLabel(p))}</p><button onclick="Orbitarium.editDates(${data.assignments.findIndex(a => a.key === p.key)})">Edit due / submission dates</button><p>${e(p.notes)}</p><label>Change world theme<select id="planet-theme">${options()}</select></label><button id="save-theme">Save theme</button>`,
     );
+    window.OrbitMotion?.viewer(document.getElementById("orbit-dialog"),w);
     document.getElementById("planet-theme").value = p.theme;
     document.getElementById("save-theme").onclick = () => {
       try {
@@ -980,7 +959,7 @@ window.Orbitarium = (() => {
     syncMissions,
     completeMissions,
     startMission,
-    setCenter,
+    setCenter, inspectCenter,
     editDates, lectureForm, lecture,
     timingFilter: (v) => { timingFilter = ["all","on-time","late","unknown"].includes(v) ? v : "all"; page = 0; savePreferences(); results(); },
     assignmentsView,

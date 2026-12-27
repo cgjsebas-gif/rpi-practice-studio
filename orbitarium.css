@@ -628,3 +628,13 @@
 .orbitarium .lecture-log b {font:600 .78rem/1.5 ui-monospace,monospace}
 .orbit-dialog details button {width:100%;margin:8px 0}
 @media(max-width:600px){.orbitarium .planet-profile .surface {aspect-ratio:.9}}
+.orbitarium .planet-card .atlas-portrait {width:84px;height:84px;flex-shrink:0;border-radius:50%;image-rendering:pixelated}
+.orbitarium .planet-grid:not(.compact) .planet-card .atlas-portrait {width:100%;height:auto;border-radius:0}
+.orbitarium .planet-profile .surface {aspect-ratio:1.05}
+.orbitarium .surface canvas {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;image-rendering:pixelated;pointer-events:none}
+.orbitarium .stellar {position:relative;aspect-ratio:1;width:min(100%,42vh);margin:8px auto 18px;border-radius:10px;overflow:hidden;background:#080b1b}
+.orbitarium .stellar img {width:100%;top:0;translate:none}
+.orbitarium .core-link {margin:12px 0 0}
+.orbitarium .survey-line {display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left}
+.orbitarium .scene-fx {white-space:nowrap;font-size:.8rem;padding:.55rem .8rem}
+@media(max-width:560px){.orbitarium .planet-profile .surface{aspect-ratio:.89}}

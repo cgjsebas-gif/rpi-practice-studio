@@ -66,7 +66,7 @@ window.StudioBackup = (() => {
         "binary",
         "nebula",
         "pulsar",
-        "sun",
+        "sun","red","quasar","rift",
       ].includes(raw.center)
         ? raw.center
         : "auto",
