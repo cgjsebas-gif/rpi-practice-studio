@@ -128,6 +128,12 @@ window.Arcade=(()=>{
     const app=document.getElementById("app");
     if(!app?.querySelector)return;
     const $=s=>app.querySelector(s),all=s=>[...app.querySelectorAll(s)];
+    const brand=$(".logo");
+    if(brand){
+      const mark=icon(0);
+      mark.className="brand-planet";
+      brand.replaceChildren(mark);
+    }
     apply(state);
     previousGoal??=window.StudyConsistency?.snapshot?.().currentStreak;
     app.dataset.route=page;

@@ -423,12 +423,9 @@ window.SkillStudio = (() => {
   function satellite(item, i) {
     const [name, research] = lore[i % lore.length];
     return {
-      name: name + " " + String(i + 1).padStart(2, "0"),
+      name: name + " " + ["Dawn","Zenith","Vesper","Solstice","Meridian","Equinox"][Math.floor(i/6)],
       bio: `Built through your work on “${item.title}”, this research satellite ${research}. Its crew of ${["clockwork owls", "silicon salamanders", "starlight botanists"][i % 3]} turns each discovery into a new chapter of the ${item.title} archive. Fictional research; a real learning milestone.`,
     };
-  }
-  function icon(i) {
-    return `<svg viewBox="0 0 80 60" width="100" height="75" aria-hidden="true" shape-rendering="crispEdges"><g fill="${["#6ba8e0", "#b9a0f5", "#62c6a9", "#e0b363"][i % 4]}" stroke="currentColor" stroke-width="2"><path d="M5 20h20v24H5zM55 20h20v24H55z"/><path d="M30 16h20v32H30z"/><path d="M25 28h5m20 0h5M40 16V6m-8 0h16"/><path d="M10 20v24m10-24v24m40-24v24m10-24v24M5 32h20m30 0h20"/></g></svg>`;
   }
   function satellites() {
     try {
@@ -439,7 +436,7 @@ window.SkillStudio = (() => {
           .map((x) => {
             const i = items.indexOf(x),
               b = satellite(x, i);
-            return `<details class="panel"><summary>${icon(i)}${esc(b.name)}</summary><h3>${esc(x.title)}</h3><p>${esc(b.bio)}</p><p>Completed ${esc(new Date(s.entries[x.id].completed).toLocaleDateString())}</p></details>`;
+            return `<button type="button" class="station-card" onclick="SkillStudio.openSatellite('${x.id}')"><canvas data-station="${i}" width="90" height="64" aria-hidden="true"></canvas><strong>${esc(b.name)}</strong><span>${esc(x.title)}</span></button>`;
           })
           .join("") ||
         "<p>Your first completed checklist item will launch a satellite here.</p>"
@@ -491,35 +488,16 @@ window.SkillStudio = (() => {
       const angle = (i * Math.PI * 2) / all.length + t * 0.4,
         x = 500 + Math.cos(angle) * 455,
         y = 310 + Math.sin(angle) * 270;
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.fillStyle = ["#6ba8e0", "#b9a0f5", "#62c6a9", "#e0b363"][i % 4];
-      ctx.fillRect(-19, -6, 12, 12);
-      ctx.fillRect(7, -6, 12, 12);
-      ctx.fillStyle = "#e3e9ef";
-      ctx.fillRect(-5, -9, 10, 18);
-      ctx.fillRect(-8, -1, 16, 2);
-      ctx.font = "11px monospace";
-      ctx.fillText("S" + (items.indexOf(item) + 1), -9, 24);
-      ctx.restore();
-      return { x, y, id: item.id };
+      const index=items.indexOf(item);
+      OrbitCompanions.sprite(ctx,{kind:"station",index},x,y,t*11);
+      return {x,y,id:item.id,title:satellite(item,index).name+" · "+item.title};
     });
   }
   function openSatellite(id) {
-    const item = items.find((x) => x.id === id);
-    if (!item) return;
-    const b = satellite(item, items.indexOf(item)),
-      d = document.createElement("dialog"),
-      previous = document.activeElement;
-    d.className = "molecule-dialog";
-    d.innerHTML = `<h2>${esc(b.name)}</h2>${icon(items.indexOf(item))}<h3>${esc(item.title)}</h3><p>${esc(b.bio)}</p><button>Close satellite</button>`;
-    document.body.append(d);
-    d.querySelector("button").onclick = () => d.close();
-    d.onclose = () => {
-      d.remove();
-      previous?.focus();
-    };
-    d.showModal();
+    const item=items.find(x=>x.id===id), entry=read().entries[id];
+    if(!item||!entry?.done)return;
+    const index=items.indexOf(item);
+    window.Orbitarium.showStation(item,index,satellite(item,index),entry.completed);
   }
   return {
     view,

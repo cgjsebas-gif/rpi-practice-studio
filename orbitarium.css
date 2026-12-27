@@ -638,3 +638,10 @@
 .orbitarium .survey-line {display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left}
 .orbitarium .scene-fx {white-space:nowrap;font-size:.8rem;padding:.55rem .8rem}
 @media(max-width:560px){.orbitarium .planet-profile .surface{aspect-ratio:.89}}
+.orbitarium .planet-card.planet--late::after { content:none }
+.orbitarium .moon-links {display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+.orbitarium .station-card {display:grid;justify-items:center;align-content:start;gap:6px;padding:14px;min-width:0;overflow-wrap:anywhere}
+.orbitarium .station-card canvas {width:126px;max-width:100%;height:auto;image-rendering:pixelated}
+.orbitarium .station-card span {font-weight:400}
+:root[data-theme] .orbitarium .orbit-space {background:#060713}
+:root[data-theme] .orbitarium .space-caption {color:#daedff;background:#060713cc;pointer-events:none}

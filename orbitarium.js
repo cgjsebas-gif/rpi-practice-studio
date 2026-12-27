@@ -97,10 +97,6 @@ window.Orbitarium = (() => {
     message =
       "Saved galaxy could not be read. Export recovery data before importing a valid backup.";
   }
-  // Recover existing achievements as completed assignments without changing their worlds.
-  for (const p of data.planets)
-    if (!data.assignments.some((a) => a.key === p.key))
-      data.assignments.push({ ...p, due: p.dueAt || "", completed: true, planet: p });
   let assignmentMode = "list",
     assignmentQuery = "",
     assignmentFilter = "all",
@@ -115,22 +111,38 @@ window.Orbitarium = (() => {
     StudioStorage.setItem(key,JSON.stringify(data));
   }
   function reconcileTiming() {
-    data.planets = data.planets.map(p => {
-      const a = data.assignments.find(a => a.key === p.key);
-      return C.normalize({...p, dueAt:a?.due || a?.dueAt || p.dueAt}, p.source, p.calendar);
-    }).filter(Boolean);
-    data.assignments.forEach(a => {
-      const p = data.planets.find(p => p.key === a.key);
-      if (p) { a.planet = p; a.completedAt = p.completedAt; a.dueAt = p.dueAt; }
-      a.isLateSubmission = !!a.completed && C.timing({...a, completedAt:a.planet?.completedAt || a.completedAt}).status === "late";
-    });
+    // Preserve a completion and its chosen artwork even outside the reward window.
+    const records=new Map(data.assignments.map(a=>[a.key,a]));
+    const eligible=[];
+    for(const p of data.planets){
+      let a=records.get(p.key);
+      if(!a){
+        a={...p,due:p.dueAt||"",completed:true};
+        data.assignments.push(a);
+        records.set(p.key,a);
+      }
+      if(!a.completed)continue;
+      const dueAt=a.datesEdited ? a.due || null : a.due || a.dueAt || p.dueAt;
+      const completedAt=a.datesEdited ? a.completedAt : p.completedAt;
+      const world=C.normalize({...p,dueAt,completedAt},p.source,p.calendar);
+      if(!world)continue;
+      a.planet=world;
+      a.completedAt=world.completedAt;
+      a.dueAt=world.dueAt;
+      if(C.moonCount(world)!==null)eligible.push(world);
+    }
+    data.planets=eligible;
+    for(const a of data.assignments)
+      a.isLateSubmission=!!a.completed && C.timing(a.planet||a).status==="late";
   }
   reconcileTiming();
   lectures=C.lectureRecords(lectures,data.planets);
   data.lectures = lectures;
   function timingLabel(p) {
     const t = C.timing(p);
-    return t.status === "late" ? "Satellite captured: Submitted past due date" + (t.hours == null ? " (exact hours unknown)" : ` (+${t.hours < 0.1 ? "<0.1" : t.hours.toFixed(1)} hrs late)`)
+    const n=C.moonCount(p);
+    if(n===null)return "Completed · Over 3 days late · No planet";
+    return t.status === "late" ? n+" moon"+(n===1?"":"s") + (t.hours == null ? " (exact hours unknown)" : ` (+${t.hours < 0.1 ? "<0.1" : t.hours.toFixed(1)} hrs late)`)
       : t.status === "on-time" ? "On-time completion" : "Submission timing unknown";
   }
   const save = () => {
@@ -191,7 +203,7 @@ window.Orbitarium = (() => {
     }
   }
   function view() {
-    return `<section class="orbitarium"><header class="orbit-head"><span class="orbit-kicker">MISSION CONTROL / YOUR COMPLETION COSMOS</span><h1 id="main-heading" tabindex="-1">ORBITARIUM<span class="blink">_</span></h1><p>Every finished assignment becomes a world worth exploring.</p><div class="orbit-actions"><button onclick="Orbitarium.addForm()">＋ Forge a planet</button><button onclick="Orbitarium.lectureForm()">＋ Lecture attended</button><button onclick="Orbitarium.syncForm()">↻ Assignments & calendar</button><button onclick="Orbitarium.importForm()">⇧ Import completions</button><button onclick="Orbitarium.exportData()">⇩ Backup galaxy</button></div></header>${window.StudyConsistency?.card() || ""}<div class="orbit-hud"><b>${data.planets.length} WORLDS DISCOVERED</b><span>LOCAL LOG · PRIVATE ON THIS DEVICE</span></div><p id="orbit-status" role="status">${e(message)}</p><div class="orbit-tools"><label>Search galaxy<input id="orbit-search" type="search" value="${e(query)}" oninput="Orbitarium.search(this.value)" placeholder="Assignment, course, planet…"></label><button onclick="Orbitarium.mode()">${mode === "solar" ? "▦ Galaxy grid" : "◎ Solar system"}</button><button onclick="Orbitarium.pause()">${paused ? "▶ Resume orbits" : "Ⅱ Pause orbits"}</button></div><label>Galaxy center<select onchange="Orbitarium.setCenter(this.value)">${Object.entries(
+    return `<section class="orbitarium"><header class="orbit-head"><span class="orbit-kicker">MISSION CONTROL / YOUR COMPLETION COSMOS</span><h1 id="main-heading" tabindex="-1">ORBITARIUM<span class="blink">_</span></h1><p>Explore your assignments, their moons and your skill satellites.</p><div class="orbit-actions"><button onclick="Orbitarium.addForm()">＋ Forge a planet</button><button onclick="Orbitarium.lectureForm()">＋ Lecture attended</button><button onclick="Orbitarium.syncForm()">↻ Assignments & calendar</button><button onclick="Orbitarium.importForm()">⇧ Import completions</button><button onclick="Orbitarium.exportData()">⇩ Backup galaxy</button></div></header>${window.StudyConsistency?.card() || ""}<div class="orbit-hud"><b>${data.planets.length} WORLDS DISCOVERED</b><span>LOCAL LOG · PRIVATE ON THIS DEVICE</span></div><p id="orbit-status" role="status">${e(message)}</p><div class="orbit-tools"><label>Search galaxy<input id="orbit-search" type="search" value="${e(query)}" oninput="Orbitarium.search(this.value)" placeholder="Assignment, course, planet…"></label><button onclick="Orbitarium.mode()">${mode === "solar" ? "▦ Galaxy grid" : "◎ Solar system"}</button><button onclick="Orbitarium.pause()">${paused ? "▶ Resume orbits" : "Ⅱ Pause orbits"}</button></div><label>Galaxy center<select onchange="Orbitarium.setCenter(this.value)">${Object.entries(
       centers,
     )
       .map(
@@ -200,7 +212,7 @@ window.Orbitarium = (() => {
       )
       .join(
         "",
-      )}</select></label><label>Submission timing<select onchange="Orbitarium.timingFilter(this.value)">${[["all","All worlds"],["on-time","On-time"],["late","Late (Moon)"],["unknown","Timing unknown"]].map(([v,l])=>`<option value="${v}" ${timingFilter===v ? "selected" : ""}>${l}</option>`).join("")}</select></label><p class="moon-legend">◌ Moon = completed after the due date. Missing dates stay unknown. All-day deadlines end at midnight Eastern.</p><div id="orbit-results"></div>${window.SkillStudio?.satellites() || ""}<p class="orbit-foot">A permanent record of effort. Fictional worlds, real accomplishments.<br>Calendar sync is read-only. A past due date or “confirmed” event is never proof of completion.</p><dialog id="orbit-dialog" class="orbitarium orbit-dialog" aria-labelledby="orbit-dialog-title"></dialog></section>`;
+      )}</select></label><label>Submission timing<select onchange="Orbitarium.timingFilter(this.value)">${[["all","All worlds"],["on-time","On-time"],["late","Late (Moon)"],["unknown","Timing unknown"]].map(([v,l])=>`<option value="${v}" ${timingFilter===v ? "selected" : ""}>${l}</option>`).join("")}</select></label><p class="moon-legend">One moon per started day late, up to three. After three days, your work stays in Assignments without a planet. Date-only entries use Eastern days. Unknown timing earns no moons.</p><div id="orbit-results"></div>${window.SkillStudio?.satellites() || ""}<p class="orbit-foot">A permanent record of effort. Fictional worlds, real accomplishments.<br>Calendar sync is read-only. A past due date or “confirmed” event is never proof of completion.</p><dialog id="orbit-dialog" class="orbitarium orbit-dialog" aria-labelledby="orbit-dialog-title"></dialog></section>`;
   }
   function list() {
     const text=query.trim().toLowerCase();
@@ -222,6 +234,7 @@ window.Orbitarium = (() => {
     const ps = all.slice(page * 24, (page + 1) * 24);
     el.innerHTML = `<div class="orbit-sector"><button onclick="Orbitarium.page(-1)" ${page === 0 ? "disabled" : ""}>← Sector</button><span>SECTOR ${page + 1} / ${sectors} · ${all.length} matching worlds</span><button onclick="Orbitarium.page(1)" ${page+1>=sectors ? "disabled" : ""}>Sector →</button></div>${mode === "solar" ? '<div class="orbit-space"><canvas id="orbit-canvas" width="1000" height="620" aria-label="Animated solar system. Use the lecture log and planet buttons below to explore."></canvas><div class="space-caption">' + e(catalogue[centerType()][0].toUpperCase()) + "</div></div>" : ""}${!ps.length && (query || timingFilter !== "all") ? '<div class="orbit-empty"><strong>NO WORLDS FOUND</strong><p>Try another assignment, course name or timing filter.</p></div>' : !ps.length ? '<div class="orbit-empty"><strong>UNCHARTED SPACE</strong><p>Finish something, then forge your first planet.<br>No sample achievements are counted as yours.</p><button onclick="Orbitarium.addForm()">＋ Log a completed assignment</button></div>' : ""}<button class="core-link" type="button" onclick="Orbitarium.inspectCenter()">✦ Explore ${e(catalogue[centerType()][0])} →</button>${lectureLog(signals)}<div class="planet-grid ${mode === "solar" ? "compact" : ""}">${ps.map((p, i) => `<button style="--sector:${window.Arcade?.color(p.topic)||'inherit'}" class="planet-card ${p.isLateSubmission ? "planet--late" : ""}" title="${e(timingLabel(p))}" onclick="Orbitarium.open(${page * 24 + i})">${C.sprite(p)}<span><b>${e(C.world(p).name)}</b><small>${e(p.title)}</small><em>${e(C.themes[p.theme].name)} / ${e(p.topic)}</em><small class="moon-label">${e(timingLabel(p))}</small></span></button>`).join("")}</div>`;
     window.OrbitMotion?.portraits(el);
+    window.OrbitCompanions?.cards();
     if (mode === "solar") animate(ps,signals);
   }
   function animate(ps,signals) {
@@ -236,7 +249,7 @@ window.Orbitarium = (() => {
     const canvas = document.getElementById("orbit-canvas");
     if (!canvas) return;
     const ctx = canvas.getContext("2d"),
-      worlds=ps.map(C.world), portraits=[],
+      counts=ps.map(C.moonCount), worlds=ps.map(C.world), portraits=[],
       sprites = worlds.map((w) => {
         const image = new Image();
         image.src=w.src;
@@ -245,7 +258,7 @@ window.Orbitarium = (() => {
     const skillFleet = window.SkillStudio?.completed() || [];
     let t = 0,
       last = -100,
-      positions = [], satellitePositions = [], signalPositions=[];
+      positions = [], moonPositions=[], satellitePositions = [], signalPositions=[];
     const type=centerType();
     function redraw(){
       if(still&&canvas.isConnected){
@@ -254,6 +267,7 @@ window.Orbitarium = (() => {
         frame=requestAnimationFrame(draw);
       }
     }
+    const moons=ps.map((p,i)=>Array.from({length:counts[i]},(_,j)=>OrbitCompanions.moon(p,j)));
     const core=window.OrbitMotion.center(type,104,redraw);
     function draw(now) {
       if (!canvas.isConnected) return;
@@ -263,8 +277,7 @@ window.Orbitarium = (() => {
       }
       last = now;
       if (!still && !document.hidden) t += 0.003;
-      const light = document.documentElement.dataset.theme === "light";
-      ctx.fillStyle = light ? "#e8f0fa" : arcade?"#070924":"#0b1022";
+      ctx.fillStyle = "#060713";
       ctx.fillRect(0, 0, 1000, 620);
       for (let i = 0; i < 170; i++) {
         let n = C.hash("star" + i);
@@ -273,17 +286,20 @@ window.Orbitarium = (() => {
       }
       ctx.save();
       if(arcade&&!still){ctx.setLineDash([6,10]);ctx.lineDashOffset=-t*40}
-      ctx.strokeStyle = light ? "#aebed4" : arcade?"#36516e":"#29314c";
+      ctx.strokeStyle = arcade?"#36516e":"#29314c";
       for (let r = 1; r <= 4; r++) {
         ctx.beginPath();
         ctx.ellipse(500, 310, 85 + r * 84, 40 + r * 49, 0, 0, Math.PI * 2);
         ctx.stroke();
       }
       ctx.restore();
-      satellitePositions = window.SkillStudio?.drawSatellites(ctx,t,skillFleet) || [];
+      moonPositions=[];
       const size=type==="binary"||type==="blackhole"?148:126;
       ctx.imageSmoothingEnabled=false;
+      ctx.save();
+      ctx.globalCompositeOperation="lighten";
       ctx.drawImage(core(t*11),500-size/2,310-size/2,size,size);
+      ctx.restore();
       ps.forEach((p, i) => {
         let ring = Math.floor(i / 6) + 1,
           angle =
@@ -308,18 +324,22 @@ window.Orbitarium = (() => {
             g.fillStyle=fade;g.fillRect(0,0,58,58);
             portraits[i]=tile;
           }
-          ctx.drawImage(portraits[i], x-29,y-29,58,58);
+          const r=counts[i]?23:29;
+          ctx.drawImage(portraits[i], x-r,y-r,r*2,r*2);
         }
-        if (p.isLateSubmission) {
+        if(counts[i]){
           ctx.save();
-          ctx.strokeStyle = light ? "#98623d88" : "#e5ac7288";
-          ctx.setLineDash([2, 4]); ctx.beginPath(); ctx.arc(x, y, 25, 0, Math.PI*2); ctx.stroke();
-          const phase = t * 7 + C.hash(p.key), mx = Math.round(x + Math.cos(phase)*25), my = Math.round(y + Math.sin(phase)*25);
-          ctx.fillStyle = "#dfb28b"; ctx.fillRect(mx-3,my-5,6,10); ctx.fillRect(mx-5,my-3,10,6);
-          ctx.fillStyle = "#9b6255"; ctx.fillRect(mx-2,my-2,3,3); ctx.fillRect(mx+2,my+1,2,2); ctx.restore();
+          ctx.strokeStyle="#e5ac7266";
+          ctx.setLineDash([2,4]);ctx.beginPath();ctx.arc(x,y,37,0,Math.PI*2);ctx.stroke();ctx.restore();
+          for(let j=0;j<counts[i];j++){
+            const phase=t*7+C.hash(p.key)+Math.PI*2*j/counts[i];
+            moonPositions.push({...moons[i][j],i,j,x:x+37*Math.cos(phase),y:y+37*Math.sin(phase)});
+          }
         }
         positions[i] = { x, y };
       });
+      satellitePositions = window.SkillStudio?.drawSatellites(ctx,t,skillFleet) || [];
+      for(const m of moonPositions)OrbitCompanions.sprite(ctx,m,m.x,m.y,t*11);
       signalPositions=signals.map(({l,i})=>({...drawSignal(ctx,l,t),l,i}));
       // Reserve room for nearby worlds, moons, lecture markers and the core.
       const labels=[];
@@ -329,13 +349,14 @@ window.Orbitarium = (() => {
         const name=worlds[i].name;
         const half=Math.min(62,ctx.measureText(name).width/2)+4;
         const cx=Math.max(half,Math.min(1000-half,x));
-        for(const cy of [y+41,y-41]){
+        const offset=counts[i]?55:41;
+        for(const cy of [y+offset,y-offset]){
           if(cy<12||cy>608||Math.abs(cx-500)<half+76&&Math.abs(cy-310)<69)continue;
           const overlaps=(p,r)=>Math.abs(cx-p.x)<half+r&&Math.abs(cy-p.y)<r+9;
-          if(positions.some((p,j)=>j!==i&&overlaps(p,29))||signalPositions.some(p=>overlaps(p,11))||satellitePositions.some(p=>overlaps(p,15)))continue;
+          if(moonPositions.some(p=>overlaps(p,9))||positions.some((p,j)=>j!==i&&overlaps(p,29))||signalPositions.some(p=>overlaps(p,11))||satellitePositions.some(p=>overlaps(p,15)))continue;
           if(labels.some(p=>Math.abs(p.x-cx)<p.half+half&&Math.abs(p.y-cy)<19))continue;
           labels.push({x:cx,y:cy,half});
-          ctx.fillStyle=light?"#263c5c":arcade?window.Arcade.color(ps[i].topic):"#d6ecff";
+          ctx.fillStyle=arcade?window.Arcade.color(ps[i].topic):"#d6ecff";
           ctx.fillText(name,cx,cy+4,124);
           break;
         }
@@ -351,9 +372,10 @@ window.Orbitarium = (() => {
         const d=Math.hypot(pos.x-x,pos.y-y);
         if(d<radius&&d<distance){best={title,action};distance=d}
       }
+      moonPositions.forEach(pos=>candidate(pos,15,pos.name+" · "+ps[pos.i].title,()=>openMoon(page*24+pos.i,pos.j)));
       signalPositions.forEach(pos=>candidate(pos,22,pos.l.title+" · "+pos.l.date,()=>lecture(pos.i)));
       positions.forEach((pos,i)=>candidate(pos,30,worlds[i].name+" · "+ps[i].title+" — "+timingLabel(ps[i]),()=>open(page*24+i)));
-      satellitePositions.forEach(pos=>candidate(pos,23,"Skill satellite",()=>SkillStudio.openSatellite(pos.id)));
+      satellitePositions.forEach(pos=>candidate(pos,25,pos.title,()=>SkillStudio.openSatellite(pos.id)));
       candidate({x:500,y:310},60,catalogue[type][0],inspectCenter);
       return best;
     }
@@ -376,7 +398,7 @@ window.Orbitarium = (() => {
   function addForm() {
     modal(
       "FORGE A NEW WORLD",
-      `<form id="planet-form"><label>Completed assignment<input name="title" required maxlength="180" placeholder="e.g. Related rates problem set"></label><label>Course or topic<input name="topic" required maxlength="120" placeholder="Calculus I"></label><label>Completion date<input name="completedAt" type="date" required max="${new Date().toLocaleDateString("en-CA")}" value="${new Date().toLocaleDateString("en-CA")}"></label><label>Due date (optional)<input name="due" type="date"></label><label>Planet theme<select name="theme"><option value="auto">Automatic from topic</option>${options()}</select></label><label>Captain’s log<textarea name="notes" maxlength="2000" placeholder="What did you learn?"></textarea></label><label class="check"><input type="checkbox" required> I completed this assignment.</label><button type="submit">✦ Generate planet</button><p id="orbit-form-status" role="status"></p></form>`,
+      `<form id="planet-form"><label>Completed assignment<input name="title" required maxlength="180" placeholder="e.g. Related rates problem set"></label><label>Course or topic<input name="topic" required maxlength="120" placeholder="Calculus I"></label><label>Completion date<input name="completedAt" type="date" required max="${new Date().toLocaleDateString("en-CA")}" value="${new Date().toLocaleDateString("en-CA")}"></label><label>Due date (optional)<input name="due" type="date"></label><label>Planet theme<select name="theme"><option value="auto">Automatic from topic</option>${options()}</select></label><label>Captain’s log<textarea name="notes" maxlength="2000" placeholder="What did you learn?"></textarea></label><label class="check"><input type="checkbox" required> I completed this assignment.</label><button type="submit">Save completion</button><p id="orbit-form-status" role="status"></p></form>`,
     );
     document.getElementById("planet-form").onsubmit = (ev) => {
       ev.preventDefault();
@@ -388,11 +410,11 @@ window.Orbitarium = (() => {
           completed: true,
         });
         data.planets = C.merge(data.planets, [p]);
-        data.assignments.push({ ...p, due: "", planet: p });
+        data.assignments.push({ ...p, due: p.dueAt || "", planet: p });
         save();
         window.StudyConsistency?.record("mission",p.key);
         document.getElementById("orbit-dialog").close();
-        message = "A new world has joined your galaxy.";
+        message = C.moonCount(p)===null ? "Saved in Assignments · Over three days late, no planet earned." : "A new world has joined your galaxy.";
         render();
       } catch (err) {
         document.getElementById("orbit-form-status").textContent = err.message;
@@ -408,7 +430,10 @@ window.Orbitarium = (() => {
       const dueAt=due?new Date(due).toISOString():null, completedAt=submitted?new Date(submitted).toISOString():null;
       a.due=dueAt || "";a.dueAt=dueAt;a.completedAt=completedAt;a.datesEdited=true;
       if(a.planet)a.planet={...a.planet,dueAt,completedAt};
-      data.planets=data.planets.map(p=>p.key===a.key?{...p,dueAt,completedAt}:p);
+      if(a.completed){
+        const p=C.normalize({...a,...a.planet,completed:true,submittedAt:null,due:dueAt,dueAt,completedAt},a.source,a.calendar);
+        if(p)data.planets=C.merge(data.planets,[p]);
+      }
       save();document.getElementById("orbit-dialog").close();render();
     }catch(err){document.getElementById("date-error").textContent=err.message;}};
   }
@@ -481,13 +506,33 @@ window.Orbitarium = (() => {
     ctx.restore();
     return {x,y};
   }
+  function moonLinks(p,i){
+    if(!p.isLateSubmission)return "";
+    return `<div class="moon-links">${Array.from({length:C.moonCount(p)},(_,j)=>
+      `<button type="button" onclick="Orbitarium.openMoon(${i},${j})">☾ ${j+1} · ${e(OrbitCompanions.moon(p,j).name)}</button>`).join("")}</div>`;
+  }
+  function survey(body,label,bio,details){
+    modal(body.name,`<div class="surface stellar"></div><div class="survey-line"><span>${e(label)}</span><button type="button" class="scene-fx">FX</button></div><section class="world-story"><p>${e(bio)}</p></section>${details}`);
+    OrbitMotion.viewer(document.getElementById("orbit-dialog"),null,null,body);
+  }
+  function openMoon(i,j){
+    const p=list()[i];
+    if(!p||!Number.isInteger(j)||j<0||j>=C.moonCount(p))return;
+    const m=OrbitCompanions.moon(p,j),parent=C.world(p).name;
+    survey(m,m.terrain+" moon · "+(j+1)+" of "+C.moonCount(p)+" around "+parent,m.bio,
+      `<h3>${e(p.title)}</h3><p>${e(p.topic)} · Day ${j+1} late<br>Due: ${e(dueLabel(p.dueAt))}<br>Submitted: ${e(dueLabel(p.completedAt))}</p><button onclick="Orbitarium.open(${i})">← Return to ${e(parent)}</button>`);
+  }
+  function showStation(item,index,b,completed){
+    survey({kind:"station",index,name:b.name},"Research satellite · Skill unlocked",b.bio,
+      `<h3>${e(item.title)}</h3><p>Completed ${e(new Date(completed).toLocaleDateString())}</p><button onclick="go('skills')">Skills & Certifications →</button>`);
+  }
   function open(i) {
     const p = list()[i];
     if (!p) return;
     const w = C.world(p);
     modal(
       w.name,
-      `<div class="planet-profile ${p.isLateSubmission ? "planet--late" : ""}"><div class="surface"><img src="${w.src}" alt="${e(w.alt)}" style="filter:hue-rotate(${w.hue}deg);transform:scaleX(${w.flip?-1:1})"></div><div class="survey-line"><span>${e(w.realm)} · ${e(C.themes[p.theme].name)} / Surface survey</span><button type="button" class="scene-fx">FX</button></div></div><section class="world-story">${w.bio.split("\n\n").map(text=>`<p>${e(text)}</p>`).join("")}</section><h3>${e(p.title)}</h3><p>${e(p.topic)}</p><p>Completed: ${e(p.completedAt?.slice(0, 10) || "Date not recorded")}<br>Due: ${e(dueLabel(p.dueAt))}<br>Source: ${e(p.source)}</p><p class="moon-label">${e(timingLabel(p))}</p><button onclick="Orbitarium.editDates(${data.assignments.findIndex(a => a.key === p.key)})">Edit due / submission dates</button><p>${e(p.notes)}</p><label>Change world theme<select id="planet-theme">${options()}</select></label><button id="save-theme">Save theme</button>`,
+      `<div class="planet-profile ${p.isLateSubmission ? "planet--late" : ""}"><div class="surface"><img src="${w.src}" alt="${e(w.alt)}" style="filter:hue-rotate(${w.hue}deg);transform:scaleX(${w.flip?-1:1})"></div><div class="survey-line"><span>${e(w.realm)} · ${e(C.themes[p.theme].name)} / Surface survey</span><button type="button" class="scene-fx">FX</button></div></div>${moonLinks(p,i)}<section class="world-story">${w.bio.split("\n\n").map(text=>`<p>${e(text)}</p>`).join("")}</section><h3>${e(p.title)}</h3><p>${e(p.topic)}</p><p>Completed: ${e(p.completedAt?.slice(0, 10) || "Date not recorded")}<br>Due: ${e(dueLabel(p.dueAt))}<br>Source: ${e(p.source)}</p><p class="moon-label">${e(timingLabel(p))}</p><button onclick="Orbitarium.editDates(${data.assignments.findIndex(a => a.key === p.key)})">Edit due / submission dates</button><p>${e(p.notes)}</p><label>Change world theme<select id="planet-theme">${options()}</select></label><button id="save-theme">Save theme</button>`,
     );
     window.OrbitMotion?.viewer(document.getElementById("orbit-dialog"),w);
     document.getElementById("planet-theme").value = p.theme;
@@ -549,7 +594,7 @@ window.Orbitarium = (() => {
         }
         for (const p of incoming)
           if (!data.assignments.some((a) => a.key === p.key))
-            data.assignments.push({ ...p, due: "", planet: p });
+            data.assignments.push({ ...p, due: p.dueAt || "", planet: p });
         data.planets = data.planets.filter(
           (p) => !data.assignments.some((a) => a.key === p.key && !a.completed),
         );
@@ -643,8 +688,9 @@ window.Orbitarium = (() => {
             ...p,
             due: old?.datesEdited ? old.due : ev.start?.dateTime || ev.start?.date || "",
             datesEdited: !!old?.datesEdited,
+            completedAt: old?.datesEdited ? old.completedAt : old?.planet?.completedAt || p.completedAt,
             completed: old ? old.completed : C.completed(ev),
-            planet: old?.planet || p,
+            planet: {...p,...old?.planet,completedAt:old?.datesEdited ? old.completedAt : old?.planet?.completedAt || p.completedAt},
           };
           if (old) Object.assign(old, a);
           else data.assignments.push(a);
@@ -689,7 +735,7 @@ window.Orbitarium = (() => {
               "google",
               data.config.calendar,
             ),
-            saved = record && data.planets.some((x) => x.key === record.key),
+            saved = record && data.assignments.some((x) => x.completed && x.key === record.key),
             date = p.start?.dateTime || p.start?.date;
           let label = "Date not provided";
           if (date) {
@@ -701,7 +747,7 @@ window.Orbitarium = (() => {
                   timeStyle: "short",
                 }) + " Eastern";
           }
-          return `<div class="calendar-row"><span><strong>${e(p.summary || "Untitled event")}</strong><br><small>${e(label)}</small><details><summary>Event details</summary><p style="white-space:pre-wrap;overflow-wrap:anywhere">${e(p.description || "No additional details.")}</p></details></span><button onclick="Orbitarium.confirmEvent(${i},this)" ${saved ? "disabled" : ""}>${saved ? "Planet saved" : "I finished this → planet"}</button></div>`;
+          return `<div class="calendar-row"><span><strong>${e(p.summary || "Untitled event")}</strong><br><small>${e(label)}</small><details><summary>Event details</summary><p style="white-space:pre-wrap;overflow-wrap:anywhere">${e(p.description || "No additional details.")}</p></details></span><button onclick="Orbitarium.confirmEvent(${i},this)" ${saved ? "disabled" : ""}>${saved ? "Completion saved" : "Mark complete now"}</button></div>`;
         })
         .join("") +
       (rows.length > 200
@@ -713,13 +759,15 @@ window.Orbitarium = (() => {
   function confirmEvent(i, button) {
     try {
       const p = C.normalize(
-        { ...candidates[i], completed: true, completedAt: null },
+        { ...candidates[i], completed: true, completedAt: candidates[i].completedAt || new Date().toISOString() },
         "google",
         data.config.calendar,
       );
       let a = data.assignments.find((a) => a.key === p.key);
       if (a) {
         a.completed = true;
+        p.completedAt=a.planet?.completedAt || a.completedAt || p.completedAt;
+        a.completedAt=p.completedAt;
         a.planet = p;
       } else
         data.assignments.push({
@@ -731,7 +779,7 @@ window.Orbitarium = (() => {
       save();
       window.StudyConsistency?.record("mission",p.key);
       button.disabled = true;
-      button.textContent = "Planet saved";
+      button.textContent = "Completion saved";
       results();
       assignmentResults();
     } catch (err) {
@@ -740,7 +788,7 @@ window.Orbitarium = (() => {
   }
 
   function assignmentsView() {
-    return `<section class="orbitarium assignments"><header><span class="orbit-kicker">MISSION LOG</span><h1>ASSIGNMENTS</h1><p>Plan your work. Every completed assignment becomes a world. Mark it incomplete to return its planet to the drawing board.</p><div class="orbit-actions"><button onclick="Orbitarium.assignmentForm()">＋ Add assignment</button><button onclick="Orbitarium.syncForm()">↻ Sync calendar</button><button onclick="Orbitarium.exportData()">Backup assignments & galaxy</button></div></header><div class="orbit-tools"><label>Search assignments<input type="search" value="${e(assignmentQuery)}" oninput="Orbitarium.filterAssignments(this.value)"></label><label>Status<select onchange="Orbitarium.statusFilter(this.value)">${["all", "incomplete", "complete"].map((x) => `<option ${assignmentFilter === x ? "selected" : ""}>${x}</option>`).join("")}</select></label><button onclick="Orbitarium.assignmentMode('list')" aria-pressed="${assignmentMode === "list"}">List view</button><button onclick="Orbitarium.assignmentMode('calendar')" aria-pressed="${assignmentMode === "calendar"}">Calendar view</button></div><p id="assignment-status" role="status"></p><div id="assignment-results"></div><p class="small">Saved in this browser. Completion changes affect your Orbitarium, not Blackboard submissions or Google events. Calendar imports require a leading [ASSIGNMENT] or [DEADLINE] tag. Google controls subscription refresh delays.</p><dialog id="orbit-dialog" class="orbitarium orbit-dialog" aria-labelledby="orbit-dialog-title"></dialog></section>`;
+    return `<section class="orbitarium assignments"><header><span class="orbit-kicker">MISSION LOG</span><h1>ASSIGNMENTS</h1><p>Plan your work. Finish within three days of the deadline to earn a world. Mark it incomplete to return its planet to the drawing board.</p><div class="orbit-actions"><button onclick="Orbitarium.assignmentForm()">＋ Add assignment</button><button onclick="Orbitarium.syncForm()">↻ Sync calendar</button><button onclick="Orbitarium.exportData()">Backup assignments & galaxy</button></div></header><div class="orbit-tools"><label>Search assignments<input type="search" value="${e(assignmentQuery)}" oninput="Orbitarium.filterAssignments(this.value)"></label><label>Status<select onchange="Orbitarium.statusFilter(this.value)">${["all", "incomplete", "complete"].map((x) => `<option ${assignmentFilter === x ? "selected" : ""}>${x}</option>`).join("")}</select></label><button onclick="Orbitarium.assignmentMode('list')" aria-pressed="${assignmentMode === "list"}">List view</button><button onclick="Orbitarium.assignmentMode('calendar')" aria-pressed="${assignmentMode === "calendar"}">Calendar view</button></div><p id="assignment-status" role="status"></p><div id="assignment-results"></div><p class="small">Saved in this browser. Completion changes affect your Orbitarium, not Blackboard submissions or Google events. Calendar imports require a leading [ASSIGNMENT] or [DEADLINE] tag. Google controls subscription refresh delays.</p><dialog id="orbit-dialog" class="orbitarium orbit-dialog" aria-labelledby="orbit-dialog-title"></dialog></section>`;
   }
   function assignmentRows() {
     return data.assignments
@@ -777,7 +825,7 @@ window.Orbitarium = (() => {
   }
   function assignmentCard(a) {
     const i = data.assignments.indexOf(a);
-    return `<article class="assignment-card ${a.completed ? "is-complete" : ""}"><h3>${e(a.title)}</h3><p>${e(a.topic)}<br><time>${e(dueLabel(a.due))}</time></p>${a.source === "review" && a.questionIds?.length ? `<button onclick="Orbitarium.startMission(${i})">Practice this quest →</button>` : ""}<button onclick="Orbitarium.editDates(${i})">Edit dates</button><button onclick="Orbitarium.toggleAssignment(${i})">${a.completed ? "✓ Complete · Mark incomplete" : "○ Incomplete · Mark complete"}</button></article>`;
+    return `<article class="assignment-card ${a.completed ? "is-complete" : ""}"><h3>${e(a.title)}</h3><p>${e(a.topic)}<br><time>${e(dueLabel(a.due))}</time></p>${a.completed ? `<p class="moon-label">${e(timingLabel(a.planet||a))}</p>` : ""}${a.source === "review" && a.questionIds?.length ? `<button onclick="Orbitarium.startMission(${i})">Practice this quest →</button>` : ""}<button onclick="Orbitarium.editDates(${i})">Edit dates</button><button onclick="Orbitarium.toggleAssignment(${i})">${a.completed ? "✓ Complete · Mark incomplete" : "○ Incomplete · Mark complete"}</button></article>`;
   }
   function assignmentResults() {
     const el = document.getElementById("assignment-results");
@@ -832,6 +880,7 @@ window.Orbitarium = (() => {
           a.source,
           a.calendar,
         );
+        a.completedAt=a.planet.completedAt;
         data.planets = C.merge(data.planets, [a.planet]);
       } else {
         a.planet = data.planets.find((p) => p.key === a.key) || a.planet;
@@ -992,7 +1041,7 @@ window.Orbitarium = (() => {
     view,
     mount: results,
     addForm,
-    open,
+    open, openMoon, showStation,
     importForm,
     exportData,
     syncForm,

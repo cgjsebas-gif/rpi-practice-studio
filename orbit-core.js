@@ -146,6 +146,7 @@
       const d = day(due),
         c = day(submitted);
       return {
+        days: (Date.parse(c)-Date.parse(d))/86400000,
         status: c > d ? "late" : c < d || dateOnly(due) ? "on-time" : "unknown",
         hours: null,
       };
@@ -155,6 +156,13 @@
       status: delta > 0 ? "late" : "on-time",
       hours: Math.max(0, delta / 3600000),
     };
+  }
+  // null means the submission is outside the reward window.
+  function moonCount(p) {
+    const t = timing(p);
+    if (t.status !== "late") return 0;
+    const days = t.days ?? Math.ceil(t.hours / 24);
+    return days <= 3 ? days : null;
   }
   function normalize(e, source = "manual", calendar = "primary") {
     if (
@@ -309,7 +317,7 @@
     eligible,
     completed,
     normalize,
-    timing,
+    timing, moonCount,
     world,
     merge,
     sprite,

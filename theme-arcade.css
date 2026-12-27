@@ -173,3 +173,5 @@
 @media screen and (max-width:760px){
  [data-theme=arcade] .hero:before {background:linear-gradient(transparent 90px,#0b1229 161px)}
 }
+.sidebar .logo:has(.brand-planet) {padding:2px;display:grid;place-items:center;flex:0 0 42px}
+.logo .brand-planet {display:block;width:38px;height:auto;image-rendering:pixelated}

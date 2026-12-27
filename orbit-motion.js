@@ -236,10 +236,10 @@ window.OrbitMotion=(()=>{
     }
   }
   let stop=()=>{};
-  function viewer(dialog,w,type){
+  function viewer(dialog,w,type,companion){
     stop();
     const wrap=dialog.querySelector(".surface"),img=wrap.querySelector("img");
-    const canvas=type?tile(240):tile(304,344);
+    const canvas=companion?tile(168):type?tile(240):tile(304,344);
     const g=canvas.getContext("2d");
     canvas.setAttribute("aria-hidden","true");
     if(w)canvas.style.filter="hue-rotate("+w.hue+"deg)";
@@ -256,7 +256,7 @@ window.OrbitMotion=(()=>{
       if(!paint||full&&(document.hidden||now-last<65))return;
       if(full)elapsed+=Math.min(90,now-last)/1000;
       last=now;paint(elapsed,full);
-      img.style.opacity="0";
+      if(img)img.style.opacity="0";
     }
     function refresh(){
       cancelAnimationFrame(id);
@@ -266,7 +266,9 @@ window.OrbitMotion=(()=>{
     stop=()=>{ended=true;cancelAnimationFrame(id);window.removeEventListener("studio:theme",refresh);dialog.removeEventListener("close",stop)};
     dialog.addEventListener("close",stop);
     window.addEventListener("studio:theme",refresh);
-    if(type){
+    if(companion){
+      paint=t=>window.OrbitCompanions.draw(g,companion,t);
+    }else if(type){
       const render=center(type,240,()=>{
         if(ended)return;
         paint=t=>{g.clearRect(0,0,240,240);g.drawImage(render(t),0,0)};

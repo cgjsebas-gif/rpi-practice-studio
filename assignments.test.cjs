@@ -9,7 +9,7 @@ const context = {
   StudioStorage: { getItem: () => stored, setItem: (k, v) => (stored = v) },
   document: { getElementById: (id) => nodes[id] },
   cancelAnimationFrame() {},
-  Date,
+  Date: class extends Date { constructor(...args){super(...(args.length?args:['2026-11-12T05:00:00Z']))} },
   console,
 };
 vm.createContext(context);
