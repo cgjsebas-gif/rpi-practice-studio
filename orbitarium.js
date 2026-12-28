@@ -168,7 +168,7 @@ window.Orbitarium = (() => {
   }
   const options = () =>
     Object.entries(C.themes)
-      .map(([k, v]) => `<option value="${k}">${v.name}</option>`)
+      .map(([k, v]) => `<option value="${k}">${e(v.realm ? v.realm+" · "+v.name : v.name)}</option>`)
       .join("");
   const catalogue = {
     blackhole:["Singularity-0","Supermassive black hole","The dead sector has a sunrise that never ends. Light from the far side of Singularity-0 bends over the abyss and returns as two amber arcs. A ship skimming the bright inner edge can lose a year at home before its coffee cools."],
@@ -240,6 +240,7 @@ window.Orbitarium = (() => {
     window.OrbitCompanions?.cards();
     if (mode === "solar") animate(ps,signals,stations);
   }
+  let orbitTime=0;
   function animate(ps,signals,skillFleet) {
     const arcade=document.documentElement?.dataset?.theme==="arcade";
     const reduced=["minimal","off"].includes(document.documentElement?.dataset?.fx);
@@ -259,7 +260,7 @@ window.Orbitarium = (() => {
         return image;
       });
 
-    let t = 0,
+    let t = orbitTime,
       last = -100,
       positions = [], moonPositions=[], satellitePositions = [], signalPositions=[];
     const type=centerType();
@@ -278,8 +279,9 @@ window.Orbitarium = (() => {
         frame = requestAnimationFrame(draw);
         return;
       }
-      last = now;
-      if (!still && !document.hidden) t += 0.003;
+      const delta=last<0?0:Math.min(90,now-last);
+      last=now;
+      if(!still&&!document.hidden)orbitTime=t+=delta*.000072;
       ctx.fillStyle = "#060713";
       ctx.fillRect(0, 0, 1000, 620);
       for (let i = 0; i < 170; i++) {
@@ -325,10 +327,10 @@ window.Orbitarium = (() => {
             const fade=g.createRadialGradient(29,29,20,29,29,30);
             fade.addColorStop(0,"black");fade.addColorStop(1,"transparent");
             g.fillStyle=fade;g.fillRect(0,0,58,58);
-            portraits[i]=tile;
+            portraits[i]=window.OrbitMotion.spin(tile,worlds[i]);
           }
           const r=counts[i]?23:29;
-          ctx.drawImage(portraits[i], x-r,y-r,r*2,r*2);
+          ctx.drawImage(portraits[i](t/.072), x-r,y-r,r*2,r*2);
         }
         if(counts[i]){
           ctx.save();
@@ -401,7 +403,7 @@ window.Orbitarium = (() => {
   function addForm() {
     modal(
       "FORGE A NEW WORLD",
-      `<form id="planet-form"><label>Completed assignment<input name="title" required maxlength="180" placeholder="e.g. Related rates problem set"></label><label>Course or topic<input name="topic" required maxlength="120" placeholder="Calculus I"></label><label>Completion date<input name="completedAt" type="date" required max="${new Date().toLocaleDateString("en-CA")}" value="${new Date().toLocaleDateString("en-CA")}"></label><label>Due date (optional)<input name="due" type="date"></label><label>Planet theme<select name="theme"><option value="auto">Automatic from topic</option>${options()}</select></label><label>Captain’s log<textarea name="notes" maxlength="2000" placeholder="What did you learn?"></textarea></label><label class="check"><input type="checkbox" required> I completed this assignment.</label><button type="submit">Save completion</button><p id="orbit-form-status" role="status"></p></form>`,
+      `<form id="planet-form"><label>Completed assignment<input name="title" required maxlength="180" placeholder="e.g. Related rates problem set"></label><label>Course or topic<input name="topic" required maxlength="120" placeholder="Calculus I"></label><label>Completion date<input name="completedAt" type="date" required max="${new Date().toLocaleDateString("en-CA")}" value="${new Date().toLocaleDateString("en-CA")}"></label><label>Due date (optional)<input name="due" type="date"></label><label>Planet theme<select name="theme"><option value="auto">Automatic · all worlds</option>${options()}</select></label><label>Captain’s log<textarea name="notes" maxlength="2000" placeholder="What did you learn?"></textarea></label><label class="check"><input type="checkbox" required> I completed this assignment.</label><button type="submit">Save completion</button><p id="orbit-form-status" role="status"></p></form>`,
     );
     document.getElementById("planet-form").onsubmit = (ev) => {
       ev.preventDefault();

@@ -15,7 +15,7 @@ test('10,000 records merge without duplication',()=>{const a=Array.from({length:
 test('Only leading assignment or deadline calendar tags qualify',()=>{for(const title of ['[ASSIGNMENT] HW','[DEADLINE] Exam','[assignment] Quiz'])assert(C.eligible({title}));for(const title of ['Lecture','Office hours','Reminder [ASSIGNMENT]','[DONE] HW',' [DEADLINE] HW','[ASSIGNMENTS] HW']){assert(!C.eligible({title}));assert.equal(C.normalize({id:'x',title,completed:true},'google'),null)}assert(C.normalize({id:'manual',title:'Untagged manual work',completed:true}));assert(!C.completed({title:'[ASSIGNMENT] HW'}))});
 test('Atlas portraits, paired landscapes and persistent names',()=>{
   const worlds=Object.keys(C.themes).map((theme,i)=>C.world({key:'old-'+i,theme}));
-  assert.equal(new Set(worlds.map(w=>w.src)).size,8);
+  assert.equal(new Set(worlds.map(w=>w.src)).size,16);
   assert.equal(new Set(worlds.map(w=>w.name)).size,worlds.length);
   worlds.forEach((w,i)=>{
     assert.equal(w.name,C.world({key:'old-'+i,theme:'forest'}).name);
@@ -41,4 +41,13 @@ test("Lecture capacity survives import, duplicates and manual placement",()=>{
  assert.equal(C.lectureSlot(placed),2);
  assert.equal(C.lectureSlot(placed,0,placed[1]),0);
  assert.deepEqual(C.lectureRecords(placed,[]),placed);
+});
+test('Automatic assignment pool includes every new realm with matching story and artwork',()=>{
+  const pool=new Set(Array.from({length:1000},(_,i)=>C.normalize({id:'auto'+i,title:'HW',completed:true}).theme));
+  for(const [theme,creature] of Object.entries({mycelia:'Cap-Hoppers',aurelia:'Gild-Weavers',kuro:'Ember-Kitsune',vitro:'Alka-Crabs',ferrum:'Mag-Mites',rosa:'Brine-Wraiths',zephyr:'Gale-Drifters',vectra:'Bit-Runners'})){
+    assert(pool.has(theme));
+    const w=C.world({theme,key:'survey'});
+    assert.equal(w.src,'world-'+theme+'.png');
+    assert(w.bio.includes(creature)&&w.bio.includes(w.realm));
+  }
 });

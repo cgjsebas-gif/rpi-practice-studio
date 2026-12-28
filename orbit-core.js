@@ -89,6 +89,34 @@
       creature: "orbit-skipping fireflies",
     },
   });
+  // Named biomes use the creator's original palette, orientation and paired survey.
+  const discoveries = {
+    mycelia:["Mycelia-7","Giant Fungal Spore World","Magenta mushroom towers over glowing lime swamps",
+      "Blanketed in skyscraper-sized magenta and violet mushroom caps, Mycelia-7 has no traditional soil—only an unbroken planetary web of glowing mycelium roots spanning its shallow neon-green swamps. Its shimmering emerald ring is actually a dense belt of dormant spores lifted into orbit by seasonal fungal geysers.",
+      "In the misty undergrowth beneath the glowing gills dwell the Cap-Hoppers, amphibian-like scavengers that communicate by flashing bioluminescent patterns along their backs. Whenever a passing comet disturbs the planet's spore ring, the entire surface lights up in synchronized waves of lime and ultraviolet fog."],
+    aurelia:["Aurelia-Hex","Golden Honeycomb World","A luminous resin river through vaulted amber honeycombs",
+      "Shaped by millennia of crystalline wax secretion and geometric tectonic cooling, Aurelia-Hex is a tessellated world of hexagonal amber craters and slow-moving rivers of warm, luminous resin. Towering hive-spires rise from its canyon floors, humming with a low resonant vibration that can be heard miles away.",
+      "The planet is tended by the Gild-Weavers, silent golden insectoids that build intricate solar-collecting chambers inside the hexagonal cliffs. Because the resin hardens into ultra-clear amber when cooled, spacefarers prize Aurelia-Hex as both a fuel-nectar depot and an archive where ancient star-maps are preserved in solid gold."],
+    kuro:["Kuro-Aki","Crimson Autumnal Highland World","Scarlet leaves drifting over a mountain pond and stone lanterns",
+      "Locked in an endless golden-hour autumn, Kuro-Aki is a serene highland world of scarlet-canopied forests, jagged slate-blue peaks, and mirror-still reflection ponds. Heavy white cloud bands drift lazily across its hemispheres, keeping the mountain valleys wrapped in cool, tranquil mist.",
+      "Along the terraced stone ledges live the Ember-Kitsune, nimble fox-like creatures with glowing tails that gather around ancient lantern shrines left behind by forgotten star-monks."],
+    vitro:["Vitro-Acid","Sulfuric Acid & Geyser World","Sulfur plumes rising from basalt vents in a chartreuse sea",
+      "A harsh chemical cauldron wrapped in a hazy chartreuse gas ring, Vitro-Acid is carved by boiling rivers of neon-green sulfuric acid that cascade off eroded dark-basalt cliffs. Steaming yellow sulfur chimneys line its jagged shorelines, painting the upper atmosphere in an eerie, permanent toxic twilight.",
+      "Only the Alka-Crabs—armored crustaceans with glass-like silica shells—can survive the corrosive tides, grazing on heat-loving microbes that bloom around the bubbling vents."],
+    ferrum:["Ferrum-Flux","Magnetic Ferrofluid World","A floating chrome monolith over spiked iron and crimson arcs",
+      "With an exposed liquid-iron core generating a hyper-intense magnetosphere, Ferrum-Flux is a stark world of spiked silver-gray continents and oceans of shimmering black ferrofluid. Crackling crimson magnetic arcs leap continuously between its poles, suspending giant hexagonal slabs of polished chrome in midair.",
+      "Darting between the levitating monoliths are the Mag-Mites, tiny metallic swarm-creatures that ride the magnetic field lines like roller coasters and assemble themselves into geometric sculptures during geomagnetic storms."],
+    rosa:["Rosa-Salis","Rose Salt-Flat & Geyser World","Turquoise geysers reflected on rose salt flats",
+      "Once home to a warm, mineral-rich sea, Rosa-Salis evaporated over eons into endless reflective plains of coral-pink and ivory salt crust, ringed by a delicate belt of sparkling white dust. Across its flat horizon rise towering chalk-white mineral pillars and bright turquoise hot springs that erupt in rhythmic steam plumes.",
+      "Beneath the translucent salt pans burrow the Brine-Wraiths, delicate pastel crustaceans that surface only at dusk to drink from the warm mineral pools. Its airy rose-and-turquoise color scheme gives your Orbitarium a bright, refreshing contrast to darker deep-space worlds."],
+    zephyr:["Zephyr-Altis","Floating Sky-Island World","Waterfalls cascading from grassy islands with ancient arches",
+      "Zephyr-Altis is a vast cerulean sky-world whose dense, buoyant cloud layer supports hundreds of drifting emerald-and-limestone islands in permanent low-altitude orbit. Endless waterfalls spill off the mossy cliff edges, evaporating into mist long before they ever reach the unseen core below.",
+      "Weathered white-stone arches and ancient wind-shrines dot the floating archipelagos, now home to flocks of Gale-Drifters—feathered sky-gliders that never touch solid ground for years at a time."],
+    vectra:["Vectra-84","Synthwave Cyber-Grid World","A cyan grid highway under a striped arcade sunset",
+      "More synthetic construct than natural world, Vectra-84 is a faceted midnight-blue sphere wrapped in a luminous geodesic lattice of hot-pink and laser-cyan vector lines. On its surface, an infinite neon perspective grid stretches between towering cyan-lit data monoliths toward a permanently frozen striped arcade sunset.",
+      "No organic life inhabits its digital plains—only Bit-Runners, glowing geometric avatars that race along the grid highways carrying compressed memory packets between towers."]
+  };
+  for(const [id,[realm,name]] of Object.entries(discoveries))themes[id]={name,realm};
   function hash(s) {
     let n = 2166136261;
     for (const c of s) n = Math.imul(n ^ c.charCodeAt(0), 16777619);
@@ -259,6 +287,10 @@
     const place=pick(["Reach","Vale","Crown","Hollow","Sound","Drift","Veil","Haven","Rise","Deep","Fold","Prime","Crossing","Gate","Watch","Spire"],"place");
     const prefix=pick(["Far","Upper","Lesser","High","New","Outer","North","Lost"],"prefix");
     const name=pick([base,base+" "+place,base+"-"+place,prefix+" "+base,pick(["Cryo","Pyro","Sylva","Aero","Helio","Umber","Nyx","Astro"],"root")+"-"+base],"form");
+    if(Object.hasOwn(discoveries,p.theme)){
+      const [realm,,alt,...lore]=discoveries[p.theme];
+      return {seed,name,realm,alt,bio:lore.join("\n\n"),src:"world-"+p.theme+".png",flip:false,hue:0};
+    }
     const observation=pick(fieldNotes[art],"observation");
     const bio=story.replace("@",name)+"\n\n"+pick([a,b],"story")+" "+observation.replace("@",name);
     return {seed,name,bio,realm,alt,src:"world-"+art+".png",hue:shift+(seed%25)-12,flip:!!(seed&64)};
