@@ -16,27 +16,7 @@ window.PlanetFlight = (() => {
     c.width=w;c.height=h;
     return c;
   }
-  function start(v,returning){
-    const {dialog,world,locate}=v;
-    const image=dialog.querySelector(".surface img");
-    const surface=dialog.querySelector(".surface canvas");
-    if(!world || !surface || !image?.naturalWidth)return null;
-    const color=skies[world.src.slice(6,-4)] || "#81eaff";
-    const size=Math.max(innerWidth,innerHeight);
-    const ratio=Math.min(1,520/size);
-    const W=Math.round(innerWidth*ratio),H=Math.round(innerHeight*ratio);
-    const view=tile(W,H),g=view.getContext("2d");
-    view.className="survey-flight";
-    view.setAttribute("aria-hidden","true");
-    g.imageSmoothingEnabled=false;
-    let seed=world.seed||1;
-    const rand=()=>((seed=seed*16807%2147483647)/2147483647);
-    const stars=Array.from({length:190},()=>[rand()*W,rand()*H,rand()]);
-    const sky=tile(W,H),s=sky.getContext("2d");
-    s.fillStyle="#040717";s.fillRect(0,0,W,H);
-    const glow=s.createRadialGradient(W/2,H*.43,0,W/2,H*.43,Math.max(W,H)*.65);
-    glow.addColorStop(0,color+"40");glow.addColorStop(.62,"#10102c");glow.addColorStop(1,"#040717");
-    s.fillStyle=glow;s.fillRect(0,0,W,H);
+  function planetScene({g,W,H,image,surface,world,color,rand,sky,stars}){
     const globe=tile(218),b=globe.getContext("2d");
     if(world.flip){b.translate(218,0);b.scale(-1,1)}
     b.filter="hue-rotate("+world.hue+"deg)";
@@ -61,28 +41,13 @@ window.PlanetFlight = (() => {
       }
       return bank;
     });
-    const title=document.createElement("div");
-    title.className="survey-destination";
-    title.setAttribute("aria-hidden","true");
-    const realm=document.createElement("b");
-    realm.style.color=color;realm.textContent=world.realm;
-    title.append(realm,document.createTextNode(world.name));
-    dialog.append(view,title);
-    const origin=locate();
-    function draw(t,now){
-      const source=(returning?locate():origin);
-      const onScreen=source && source.x>=0 && source.x<=innerWidth && source.y>=0 && source.y<=innerHeight;
+    return (t,now,sx,sy,startRadius)=>{
       const lift=1-(1-Math.min(1,t/.34))**3;
       const dive=Math.max(0,(t-.3)/.36)**2;
-      const x=mix(onScreen?source.x*ratio:W/2,W/2,lift);
-      const y=mix(onScreen?source.y*ratio:H/2,H*.43,lift)+dive*H*.16;
-      const radius=mix(onScreen?source.width*ratio/2:10,Math.min(W,H)*.36,lift)+dive*Math.max(W,H)*.83;
+      const x=mix(sx,W/2,lift);
+      const y=mix(sy,H*.43,lift)+dive*H*.16;
+      const radius=mix(startRadius,Math.min(W,H)*.36,lift)+dive*Math.max(W,H)*.83;
       const land=ramp(.49,.65,t);
-      const reveal=ramp(.82,1,t);
-      dialog.toggleAttribute("data-in-space",t<.82);
-      view.style.opacity=String(1-reveal);
-      title.style.opacity=String(ramp(.09,.22,t)*(1-ramp(.71,.84,t)));
-      g.clearRect(0,0,W,H);
       if(t<.65){
         g.globalAlpha=ramp(0,.15,t);
         g.drawImage(sky,0,0);
@@ -121,13 +86,58 @@ window.PlanetFlight = (() => {
         }
         g.globalAlpha=1;
       }
+    };
+  }
+  function start(v,returning){
+    const {dialog,world,locate}=v;
+    const image=dialog.querySelector(".surface img");
+    const surface=dialog.querySelector(".surface canvas");
+    const planet=v.kind==="planet";
+    if(!world || (planet && (!surface || !image?.naturalWidth)))return null;
+    const color=planet ? skies[world.src.slice(6,-4)] || "#81eaff" : world.color;
+    const size=Math.max(innerWidth,innerHeight);
+    const ratio=Math.min(1,520/size);
+    const W=Math.round(innerWidth*ratio),H=Math.round(innerHeight*ratio);
+    const view=tile(W,H),g=view.getContext("2d");
+    view.className="survey-flight";
+    view.setAttribute("aria-hidden","true");
+    g.imageSmoothingEnabled=false;
+    let seed=world.seed||1;
+    const rand=()=>((seed=seed*16807%2147483647)/2147483647);
+    const stars=Array.from({length:190},()=>[rand()*W,rand()*H,rand()]);
+    const sky=tile(W,H),s=sky.getContext("2d");
+    s.fillStyle="#040717";s.fillRect(0,0,W,H);
+    const glow=s.createRadialGradient(W/2,H*.43,0,W/2,H*.43,Math.max(W,H)*.65);
+    glow.addColorStop(0,color+"40");glow.addColorStop(.62,"#10102c");glow.addColorStop(1,"#040717");
+    s.fillStyle=glow;s.fillRect(0,0,W,H);
+    const paint=planet
+      ? planetScene({g,W,H,image,surface,world,color,rand,sky,stars})
+      : ObjectFlight.scene({g,W,H,surface,world,color,rand,sky,stars,ramp,mix,kind:v.kind});
+    const title=document.createElement("div");
+    title.className="survey-destination";
+    title.setAttribute("aria-hidden","true");
+    const realm=document.createElement("b");
+    realm.style.color=color;realm.textContent=world.realm;
+    title.append(realm,document.createTextNode(world.name));
+    dialog.dataset.voyage="true";
+    dialog.append(view,title);
+    const origin=locate();
+    function draw(t,now){
+      const source=(returning?locate():origin);
+      const onScreen=source && source.x>=0 && source.x<=innerWidth && source.y>=0 && source.y<=innerHeight;
+      const reveal=ramp(.82,1,t);
+      dialog.toggleAttribute("data-in-space",t<.82);
+      view.style.opacity=String(1-reveal);
+      title.style.opacity=String(ramp(.09,.22,t)*(1-ramp(.71,.84,t)));
+      g.clearRect(0,0,W,H);
+      paint(t,now,onScreen?source.x*ratio:W/2,onScreen?source.y*ratio:H/2,onScreen?source.width*ratio/2:10);
     }
     let progress=returning?1:0, id, last=-100, done=false, resolve;
     const finished=new Promise(r=>{resolve=r});
     function cancel(){
       if(done)return;
       done=true;cancelAnimationFrame(id);
-      view.remove();title.remove();dialog.removeAttribute("data-in-space");resolve();
+      view.remove();title.remove();delete dialog.dataset.voyage;dialog.removeAttribute("data-in-space");resolve();
     }
     function run(out){
       returning=out;

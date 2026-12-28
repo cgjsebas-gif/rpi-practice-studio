@@ -111,5 +111,10 @@ window.OrbitCompanions = (() => {
     if(small)rock(g,m,t);else station(g,m.index,t);
     g.restore();
   }
-  return {moon,draw,sprite,cards};
+  function portrait(g,body,t){
+    if(body.kind==="moon")rock(g,body,t);
+    else station(g,body.index,t);
+  }
+  const moonColor=index=>types[index][3].split(" ")[3];
+  return {moon,draw,sprite,cards,portrait,moonColor};
 })();

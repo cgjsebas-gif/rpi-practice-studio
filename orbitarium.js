@@ -208,7 +208,7 @@ window.Orbitarium = (() => {
       <div class="survey-line"><strong>${kind}</strong><button type="button" class="scene-fx">FX</button></div>
       <p>${story}</p>`);
     window.OrbitMotion.viewer(document.getElementById("orbit-dialog"),null,type);
-    visit("center", source);
+    visit("center", source,null,null,{type,name,realm:kind});
   }
   function setCenter(v) {
     if (!Object.hasOwn(centers,v)) return;
@@ -445,6 +445,7 @@ window.Orbitarium = (() => {
     canvas.onclick=ev=>hit(ev)?.action();
   }
   function visit(kind, source, id, j, world) {
+    if (kind!=="planet" && window.ObjectFlight) world=ObjectFlight.describe(kind,world);
     window.StudioMotion?.land(kind, () => {
       if (source?.isConnected) {
         const rect = (source.querySelector("canvas,svg,img") || source).getBoundingClientRect();
@@ -530,7 +531,7 @@ window.Orbitarium = (() => {
       <form id="move-lecture">${sectorSelect(l.sector)}<button>Save sector</button><p role="status"></p></form>`);
     const badge = document.querySelector("#orbit-dialog .signal-badge");
     drawSignal(badge.getContext("2d"),l,i,0,{x:36,y:19});
-    visit(markers[markerIndex(i)].toLowerCase(), source, i);
+    visit(markers[markerIndex(i)].toLowerCase(), source, i,null,{name:l.title,seed:C.hash(l.id),realm:"Lecture "+markers[markerIndex(i)]});
     document.getElementById("move-lecture").onsubmit=ev=>{
       ev.preventDefault();
       const old=l.sector;
@@ -597,12 +598,12 @@ window.Orbitarium = (() => {
     const m=moonFor(p,j),parent=C.world(p).name;
     survey(m,m.terrain+" moon · "+(j+1)+" of "+C.moonCount(p)+" around "+parent,m.bio,
       `<h3>${e(p.title)}</h3><p>${e(p.topic)} · Day ${j+1} late<br>Due: ${e(dueLabel(p.dueAt))}<br>Submitted: ${e(dueLabel(p.completedAt))}</p><button onclick="Orbitarium.open(${i})">← Return to ${e(parent)}</button>`);
-    visit("moon",null,i,j);
+    visit("moon",null,i,j,{...m,realm:m.terrain+" moon"});
   }
   function showStation(item,index,b,completed,source){
     survey({kind:"station",index,name:b.name},"Research satellite · Skill unlocked",b.bio,
       `<h3>${e(item.title)}</h3><p>Completed ${e(new Date(completed).toLocaleDateString())}</p><button onclick="go('skills')">Skills & Certifications →</button>`);
-    visit("station",source,item.id);
+    visit("station",source,item.id,null,{index,name:b.name,realm:"Research satellite"});
   }
   function open(i, source) {
     const p = list()[i];

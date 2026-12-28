@@ -220,8 +220,8 @@ html[data-fx=minimal] #app .quiet-arrival {animation:quick-fade 120ms linear!imp
 }
 #orbit-dialog[data-in-space]::backdrop {background:transparent}
 #orbit-dialog[data-in-space] > :not(.survey-flight,.survey-destination) {opacity:0;pointer-events:none}
-#orbit-dialog[data-flight=planet][data-returning] {pointer-events:auto}
-#orbit-dialog[data-flight=planet][data-returning]::backdrop {animation:none}
+#orbit-dialog[data-voyage][data-returning] {pointer-events:auto}
+#orbit-dialog[data-voyage][data-returning]::backdrop {animation:none}
 #orbit-dialog .survey-flight {
   display:block;position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;
   z-index:10;image-rendering:pixelated;pointer-events:none;
@@ -235,4 +235,8 @@ html[data-fx=minimal] #app .quiet-arrival {animation:quick-fade 120ms linear!imp
 #orbit-dialog .survey-destination b {
   display:block;text-transform:uppercase;letter-spacing:1px;
   font:700 clamp(11px,1.1vw,15px)/1.6 ui-monospace,monospace;margin-bottom:6px;
+}
+
+#orbit-dialog[data-voyage] .survey-destination {
+  overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding-inline:5vw;
 }

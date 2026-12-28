@@ -110,7 +110,7 @@ window.StudioMotion = (() => {
     const fx = mode();
     if (fx === "off" || document.hidden || !dialog.animate) return;
     const full = fx === "full";
-    if (full && kind === "planet" && window.PlanetFlight) {
+    if (full && window.PlanetFlight && (kind==="planet" || window.ObjectFlight)) {
       if (exiting && v.trip?.active) {
         v.trip.reverse();
         return v.trip;
@@ -175,7 +175,7 @@ window.StudioMotion = (() => {
       else finishVisit(v);
     }
     const options = {signal:v.events.signal};
-    if (kind === "planet") {
+    if (world) {
       function skip(event) {
         if (!v.trip?.active || event.key === "Escape") return;
         if(event.type==="click" && event.target.closest?.(".dialog-top button,.scene-fx"))return;
