@@ -130,6 +130,7 @@ const StudyEngine = (() => {
       if(!p.options.includes(letter)) return {status:"invalid",message:"Select one of the listed choices."};
       return p.answer.includes(letter)?{status:"correct",message:"Your choice matches the exam key."}:{status:"incorrect",message:"Try again or request a hint. The answer is still hidden."};
     }
+    if (p.kind === "pathway")return ReactionSteps.grade(p,raw);
     if (p.kind === "mechanism")
       return typeof MechanismStudio !== "undefined"
         ? MechanismStudio.grade(p, raw)

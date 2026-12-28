@@ -56,7 +56,7 @@ for (const file of [
   "organic-bank.js",
   "organic-finals.js",
   "calculus-finals.js",
-  "course-registry.js","calc2-batch1.js","calc2-batch2.js","calc2.js","orgo2-batch3.js","orgo2-batch4.js","orgo2.js","semester-lab.js","stem.js",
+  "course-registry.js","calc2-batch1.js","calc2-batch2.js","calc2.js","orgo2-batch3.js","orgo2-batch4.js","orgo2.js","semester-lab.js","advanced-orgo.js","reaction-steps.js","stem.js",
   "scope.js",
   "openchemlib.js",
   "molecules.js",
@@ -324,7 +324,7 @@ c.state.filters.source="Back exams";
 c.state.filters.query="velocity";
 assert(c.filtered().length>0 && c.filtered().every(p=>p.sourceId && p.hub==="kinematics" && p.type==="Graph interpretation"));
 c.resetLibrary();
-assert.equal(c.filtered().length,1273);
+assert.equal(c.filtered().length,1323);
 
 c.changeCourse("Organic Chemistry I",true);
 const orgHubs=vm.runInContext('hubs.filter(h=>h.course==="Organic Chemistry I")',c);
@@ -433,7 +433,7 @@ c.finish();
 assert.equal(c.state.session.responses[0].status,"correct");
 console.log("PASS expression feedback and deferred equivalent-answer grading");
 
-const newBank=vm.runInContext('bank.filter(p=>p.courseCode && p.kind==="choice")',c);
+const newBank=vm.runInContext('bank.filter(p=>p.courseCode && !p.id.includes("-advanced-") && p.kind==="choice")',c);
 assert.equal(newBank.length,120);
 const key22={"MATH 1020":"BDCABDCADB","CHEM 2260":"CADBACBDAB"};
 for(const [code,key] of Object.entries(key22)){
@@ -480,7 +480,7 @@ assert.equal(listeners.keydown.length,1);
 assert.equal(listeners.hashchange.length,1);
 assert.equal(listeners.popstate.length,1);
 console.log("PASS 120 questions, 480 options, linked hubs, review missions, route guards and shortcuts");
-const labRows=vm.runInContext('bank.filter(p=>p.courseCode && p.kind!=="choice")',c);
+const labRows=vm.runInContext('bank.filter(p=>p.courseCode && !p.id.includes("-advanced-") && p.kind!=="choice")',c);
 assert.equal(labRows.length,21);
 const inputs=["pi/4-1/2","pi/2-1","-1,2,1,-1","pi","pi/2","divergent; limit comparison","conditional","3; (-1,5]","29/48,1/384","1/2","x^3*(ln(x)/3-1/9)+C","cos(x)^5/5-cos(x)^3/3+C","ln(x^2+4)+1.5atan(x/2)+C"];
 for(const p of [...newBank.filter(p=>p.tool==="math" && p.id.endsWith("-01")),...labRows]){
@@ -642,3 +642,58 @@ console.log("PASS all 50 engineering questions enabled, compound answers checked
 c.browseEngineeringSet("CHEM 2260",3);
 assert.equal(c.filtered().length,10);
 for(const kind of ["mechanism","molecule"])assert.equal(c.filtered().filter(p=>p.kind===kind).length,5);
+
+c.browseEngineeringSet("CHEM 2260",4);
+const advanced=[...c.filtered()];
+assert.equal(advanced.length,50);
+assert.equal(new Set(advanced.map(p=>p.id)).size,50);
+assert.equal(new Set(advanced.map(p=>p.hub)).size,10);
+for(const p of advanced){
+ assert.equal(advanced.filter(x=>x.hub===p.hub).length,5);
+ if(p.kind==="choice"){
+  assert.equal(new Set(p.options.map(o=>o.label.slice(3))).size,4);
+  for(const o of p.options)assert.equal(engine.grade(p,o.value).status,p.answer[0]===o.value?"correct":"incorrect");
+ }else if(p.kind==="molecule"){
+  assert.equal(engine.grade(p,c.MoleculeStudio.encode(p.products)).status,"correct",p.id);
+  assert.equal(engine.grade(p,c.MoleculeStudio.encode([{smiles:"CO"}])).status,"incorrect");
+ }else{
+  assert.equal(p.kind,"pathway");
+  const rows=p.path.map(step=>{
+    assert(c.MechanismStudio.validGraph(step.graph),p.id);
+    const row={structure:c.MoleculeStudio.encode([step.product]),arrows:c.MechanismStudio.encode({version:1,steps:[{arrows:step.expected}]})};
+    assert.equal(c.ReactionSteps.evaluate(step,row).status,"correct",p.id+step.title);
+    assert.equal(c.ReactionSteps.evaluate(step,{...row,structure:c.MoleculeStudio.encode([{smiles:"C"}])}).status,"incorrect");
+    const reverse=step.expected.map(a=>({...a,from:a.to,to:a.from}));
+    assert.equal(c.ReactionSteps.evaluate(step,{...row,arrows:c.MechanismStudio.encode({version:1,steps:[{arrows:reverse}]})}).status,"incorrect");
+    return row;
+  });
+  const raw=JSON.stringify({rows,index:rows.length-1});
+  assert.equal(engine.grade(p,raw).status,"correct");
+  assert.equal(engine.grade(p,"{}").status,"invalid");
+  c.start([p.id],"Guided practice",0,true);
+  c.setDraft("answer",raw);
+  c.checkAnswer({preventDefault(){}});
+  assert.equal(c.state.session.responses[0].status,"correct");
+  c.ask("solution");
+  assert(root.innerHTML.includes("Trap —"));
+  c.finish();
+ }
+}
+console.log("PASS 50 advanced problems, even hub counts, step validation and incorrect arrows");
+const journey=advanced.find(q=>q.path?.length===4);
+const examRows=journey.path.map(s=>({arrows:c.MechanismStudio.encode({version:1,steps:[{arrows:s.expected}]}),structure:c.MoleculeStudio.encode([s.product])}));
+c.start([journey.id],"Practice exam",30,true);
+assert.equal(c.draft().answer,"");
+c.setDraft("answer",JSON.stringify({rows:examRows.slice(0,1),index:0}));
+c.checkAnswer({preventDefault(){}});
+assert(!root.innerHTML.includes("✓ Matches"));
+assert(!root.innerHTML.includes(journey.path[1].title));
+assert.notEqual(c.state.session.responses[0]?.status,"submitted");
+examRows[1].structure=c.MoleculeStudio.encode([{smiles:"C"}]);
+c.setDraft("answer",JSON.stringify({rows:examRows,index:3}));
+c.checkAnswer({preventDefault(){}});
+assert.equal(c.state.session.responses[0].status,"submitted");
+assert(!root.innerHTML.includes("✓ Matches"));
+c.finish();
+assert.equal(c.state.attempts.at(-1).correct,false);
+console.log("PASS pathway exam masking and deferred grading");

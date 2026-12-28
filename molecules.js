@@ -39,6 +39,17 @@ window.MoleculeStudio = (() => {
       );
     return raw;
   }
+  function validateDrawing(mol){
+    // Reaction intermediates can carry one net charge. Balance a temporary
+    // copy for validation only. Never store or compare the spectator ion.
+    let charge=0;
+    for(let i=0;i<mol.getAllAtoms();i++)charge+=mol.getAtomCharge(i);
+    if(Math.abs(charge)!==1)return mol.validate();
+    const spectator=charge>0?"[Cl-]":"[Na+]";
+    const copy=mol.getCompactCopy();
+    copy.addMolecule(OCL.Molecule.fromSmiles(spectator));
+    copy.validate();
+  }
   function parse(smiles) {
     if (!smiles?.trim() || smiles.length > 1500)
       throw Error("Draw a molecule first.");
@@ -57,7 +68,7 @@ window.MoleculeStudio = (() => {
     if (!mol.getAllAtoms() || mol.getAllAtoms() > 100)
       throw Error("Use a molecule with 1–100 atoms.");
     try {
-      mol.validate();
+      validateDrawing(mol);
     } catch {
       throw Error(
         "An atom has too many bonds or inconsistent stereochemistry. Check bond orders, charges and wedges.",
@@ -272,7 +283,7 @@ window.MoleculeStudio = (() => {
         let restored = parse(rows[slot].smiles);
         try {
           const positioned = OCL.Molecule.fromMolfile(rows[slot].molfile || "");
-          positioned.validate();
+          validateDrawing(positioned);
           if (positioned.getIDCode() === restored.getIDCode())
             restored = positioned;
         } catch {
@@ -281,7 +292,7 @@ window.MoleculeStudio = (() => {
         editor.setMolecule(restored);
       }
       editor.setOnChangeListener(({ type }) => {
-        if (type === "molecule") {
+        if (type === "molecule" && !dirtyText) {
           try {
             input.value = editor
               .getMolecule()
@@ -347,6 +358,13 @@ window.MoleculeStudio = (() => {
         : editor.getMolecule().getCompactCopy();
       MechanismStudio.open(p, d, onSave, MechanismStudio.fromMolecule(mol));
     });
+    // Ignore delayed restore events while the keyboard alternative is being edited.
+    dialog.querySelector("#molecule-editor").addEventListener("pointerdown",()=>{dirtyText=false},true);
+    if(p.stepOnly){
+      const scratch=dialog.querySelector("#molecule-arrows");
+      scratch.hidden=true;
+      scratch.nextElementSibling.hidden=true;
+    }
     input.oninput = () => {
       dirtyText = true;
       status.textContent = "SMILES changes will be loaded when saved.";
