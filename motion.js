@@ -6,7 +6,7 @@ window.StudioMotion = (() => {
   const all = selector => [...app.querySelectorAll(selector)];
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const mode = () => root.dataset.fx === "off" ? "off" : reduced.matches ? "minimal" : root.dataset.fx;
-  let previous, lastFeedback, origin, launch, timer, frame, gate;
+  let previousPage, departure, previous, lastFeedback, origin, launch, timer, frame, gate;
   let counters = [], dailyGoal;
   const layers = [];
   function layer(parent, name) {
@@ -27,7 +27,12 @@ window.StudioMotion = (() => {
     for (const [el, value] of counters) el.textContent = value;
     counters = [];
   }
+  function scenery(page) {
+    if (page === "home") return find(".hero .skyline") || find(".brand-planet");
+    if (page === "orbitarium") return find("#orbit-canvas") || find(".brand-planet");
+  }
   function before() {
+    departure = mode() === "full" ? scenery(previousPage) : null;
     window.SectorFlight?.cancel();
     resetVisit();
     gate?.remove();
@@ -240,6 +245,9 @@ window.StudioMotion = (() => {
     label.append(badge,document.createTextNode(name));
   }
   function mount(page, key, feedback) {
+    const source = departure, from = previousPage;
+    departure = null;
+    previousPage = page;
     const first = previous === undefined;
     const changed = previous !== key;
     previous = key;
@@ -271,6 +279,13 @@ window.StudioMotion = (() => {
     if (fx === "minimal") {
       app.dataset.motion = "fade";
       timer = setTimeout(cancel, 140);
+      return;
+    }
+    if (window.SectorFlight?.travel && (
+      (from === "home" && page === "orbitarium") ||
+      (from === "orbitarium" && page === "home")
+    )) {
+      window.SectorFlight.travel(source, scenery(page), page === "orbitarium");
       return;
     }
     const active = find(".nav-item.active");
@@ -308,7 +323,9 @@ window.StudioMotion = (() => {
   // Navigation has already committed. Reveal the interactive archive on input.
   function skipFlight(event) {
     // Consume a skip on the map before it can open an obscured object.
-    if (event.type === "pointerdown" && event.target.closest?.(".orbit-space")?.querySelector(".hyperjump")) {
+    const inTransit = document.querySelector(".route-jump");
+    const onMap = event.target.closest?.(".orbit-space")?.querySelector(".hyperjump");
+    if (event.type === "pointerdown" && (onMap || (inTransit && event.target.closest?.("#content")))) {
       const map = event.target;
       const swallow = e => {
         if (e.target === map && e.detail) e.stopImmediatePropagation();

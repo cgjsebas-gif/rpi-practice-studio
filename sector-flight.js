@@ -9,12 +9,20 @@ window.SectorFlight = (() => {
   let stop;
   function cancel() { stop?.(); }
   function start(results, from, to, source) {
-    cancel();
     const target = results.querySelector("#orbit-canvas");
     const host = target?.parentElement || results.querySelector(".planet-grid");
+    fly(host,source,target,Math.sign(to-from),'SECTOR ' + (from+1) + '  ››  ' + (to+1));
+  }
+  function travel(source,target,outbound) {
+    fly(document.body,source,target,outbound ? 1 : -1,
+      outbound ? "MISSION CONTROL  ››  ORBITARIUM" : "ORBITARIUM  ››  MISSION CONTROL");
+  }
+  function fly(host,source,target,sign,caption) {
+    cancel();
     if (!host) return;
+    const route = host === document.body;
     const panel = document.createElement("div");
-    panel.className = "hyperjump";
+    panel.className = route ? "hyperjump route-jump" : "hyperjump";
     panel.setAttribute("aria-hidden","true");
     const sky = document.createElement("canvas");
     sky.width = 600;
@@ -23,10 +31,10 @@ window.SectorFlight = (() => {
     if (!ctx) return;
     ctx.imageSmoothingEnabled = false;
     const label = document.createElement("span");
-    label.textContent = 'SECTOR ' + (from+1) + '  ››  ' + (to+1);
+    label.textContent = caption;
     panel.append(sky,label);
     host.append(panel);
-    const sign = Math.sign(to-from);
+
     const palette = sign>0 ? ["#62eeff","#859aff","#fa85cb","#e9ffff"] :
                              ["#ffae71","#fd87cf","#80ceff","#fff7de"];
     const stars = Array.from({length:360},(_,i)=>{
@@ -45,9 +53,29 @@ window.SectorFlight = (() => {
       panel.remove();
       stop = null;
     };
+    // Frame the sunset around the gas giant and feather its edges into space.
+    const vignette = ctx.createRadialGradient(300,186,75,300,186,184);
+    vignette.addColorStop(0,"#06071300");
+    vignette.addColorStop(1,"#060713");
     function map(canvas, size, opacity, shift) {
       if (!canvas || opacity<=0) return;
       ctx.globalAlpha = opacity;
+      if (route) {
+        const skyline = canvas.tagName === "IMG";
+        if (skyline && !canvas.naturalWidth) return;
+        ctx.save();
+        ctx.translate(300+shift,186);
+        ctx.scale(size,size);
+        ctx.translate(-300,-186);
+        if (skyline) ctx.drawImage(canvas,315,0,156,156,114,0,372,372);
+        else if (canvas.id === "orbit-canvas") ctx.drawImage(canvas,0,0,600,372);
+        else ctx.drawImage(canvas,190,186-110*canvas.height/canvas.width,220,220*canvas.height/canvas.width);
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = vignette;
+        ctx.fillRect(0,0,600,372);
+        ctx.restore();
+        return;
+      }
       const w = Math.round(600*size), h = Math.round(372*size);
       ctx.drawImage(canvas,Math.round((600-w)/2+shift),Math.round((372-h)/2),w,h);
     }
@@ -107,5 +135,5 @@ window.SectorFlight = (() => {
     }
     paint(began);
   }
-  return {start,cancel};
+  return {start,travel,cancel};
 })();
