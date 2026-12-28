@@ -18,7 +18,11 @@
     const {options,scheme,mathKey,format,expected,guide,...common}=base;
     const solution=task.steps.map((step,i)=>(i+1)+". "+step).join("\n")+"\nTrap — "+task.trap;
     const q={...common,id,diagram:"",answer:[],...task,solution,explanation:solution,
-      objective:task.title,clarify:task.prompt,calculate:task.check,rubric:[task.title,task.check]};
+      commonTrap:task.trap,objective:task.title,clarify:task.prompt,calculate:task.check,rubric:[task.title,task.check]};
+    if(suffix.startsWith("pair-")){
+      q.sourceGroup=q.sourceTag="CHEM 2260 · Original practice · Product and mechanism pairs";
+      q.difficulty="Exam-Level";
+    }
     bank.push(q);
     hubs.find(h=>h.id===base.hub).examples.push(id);
   }
@@ -34,9 +38,10 @@
   integral("fractions","Separate the quadratic numerator","Find $\\int\\frac{2x+3}{x^2+4}\\,dx$.","(2x+3)/(x^2+4)",
     "Split off a multiple of the derivative of the denominator.","Use a logarithm for one term and a scaled inverse tangent for the other.","Check the scale inside the inverse tangent.",
     ["Integrating 2x/(x²+4) gives ln(x²+4).","For the second term substitute u = x/2.","$\\ln(x^2+4)+\\frac{3}{2}\\arctan(x/2)+C$."],"The constant term in the numerator needs its own primitive.");
+  let paired=false;
   function product(key,title,start,smiles,conditions,product,hint,reason,trap){
     const prompt="Draw the major neutral organic product of "+start+" treated with "+conditions+". Show connectivity only.";
-    add(chem(key),"draw",{kind:"molecule",type:"Draw the product",title,prompt,diagram:"scheme",
+    add(chem(key),paired?"pair-draw":"draw",{kind:"molecule",type:"Draw the product",title,prompt,diagram:"scheme",
       scheme:{start,smiles,above:conditions,below:"Major product"},products:[{label:"Product",smiles:product,stereo:false}],
       hint,setup:"Number the carbon skeleton first. "+hint,check:"Check the carbon count, bond orders and valences.",
       steps:reason,trap});
@@ -58,7 +63,7 @@
     [["n",nu,115,200,1],["c","C",390,200],["o","O",390,65,2],["r","CH₃",275,315],["g",group,545,280,group==="Cl"?3:0]],
     [["pi","c","o",2],["cr","c","r"],["cg","c","g"]],[["n","c"],["pi","o"]]);
   function flow(key,title,prompt,mechanismSteps,hint,steps,trap){
-    add(chem(key),"arrows",{kind:"mechanism",type:"Draw electron flow",title,prompt,mechanismSteps,hint,
+    add(chem(key),paired?"pair-arrows":"arrows",{kind:"mechanism",type:"Draw electron flow",title,prompt,mechanismSteps,hint,
       setup:"Select a lone-pair atom or bond as the source. Target an atom for a new σ bond or an existing bond to increase its order.",
       check:"Check every octet and formal charge before saving.",steps,trap});
   }
@@ -78,4 +83,36 @@
       [["b","EtO⁻",75,220,3],["h","H",229,220],["a","CH₂",350,220],["c","C",505,220],["o","O",505,60,2],["m","CH₃",660,220]],
       [["ha","h","a"],["ac","a","c"],["co","c","o",2],["cm","c","m"]],[["b","h"],["ha","ac"],["co","o"]])],
     "Follow the α C–H pair into the conjugated system.",["Ethoxide removes the α proton. Its C–H bond electrons form a C=C bond.","The carbonyl π pair ends on oxygen. This equilibrium favors the neutral ketone."],"Stopping at a carbon anion omits the requested oxygen-centered contributor.");
+  paired=true;
+  // Paired practice. Each arrow question isolates the bond changes before workup.
+  product("carbonyl","Cyanohydrin of a cyclic ketone","cyclohexanone","O=C1CCCCC1","HCN, catalytic CN⁻","N#CC1(O)CCCCC1",
+    "Track which end of cyanide attacks.",["Carbon attack on the carbonyl opens the π bond.","Protonation gives 1-hydroxycyclohexane-1-carbonitrile."],"The nitrile adds one carbon outside the ring.");
+  product("acyl","Alcoholysis of an anhydride","acetic anhydride","CC(=O)OC(=O)C","ethanol, pyridine (draw the ester only)","CCOC(C)=O",
+    "Follow the oxygen from ethanol.",["Ethanol adds at either equivalent carbonyl.","Collapse expels acetate and deprotonation gives ethyl acetate."],"Only one acetyl unit enters the ester.");
+  product("enolate","Build a substituted β-keto ester","ethyl acetoacetate","CC(=O)CC(=O)OCC","1. NaOEt (1 equiv), EtOH  2. CH₃CH₂Br (1 equiv), C-alkylation","CC(=O)C(CC)C(=O)OCC",
+    "Which carbon has two neighboring carbonyls?",["Deprotonate the methylene between the carbonyls.","Displace bromide at the primary carbon to give ethyl 2-ethyl-3-oxobutanoate."],"Without hydrolysis and heating, retain the ester.");
+  product("conjugate","Crossed aldol before dehydration","benzaldehyde","O=Cc1ccccc1","1. preformed lithium enolate of acetone at −78 °C  2. cold NH₄Cl, no dehydration","CC(=O)CC(O)c1ccccc1",
+    "Map each oxygen to its starting carbon.",["The acetone α carbon adds to the aldehyde carbon.","Protonate the alkoxide to give 4-hydroxy-4-phenylbutan-2-one."],"An enone would require subsequent loss of water.");
+  product("amines","Build a tertiary benzylamine","benzaldehyde","O=Cc1ccccc1","Me₂NH, NaBH(OAc)₃, then basic workup","CN(C)Cc1ccccc1",
+    "Count the substituents already on nitrogen.",["The secondary amine condenses with the aldehyde to form an iminium ion.","Hydride adds to carbon to form N,N-dimethylbenzylamine."],"Keep the benzylic carbon between nitrogen and the ring.");
+  flow("carbonyl","Cyclic ketone capture","For cyclohexanone and cyanide, draw the bond-forming step before protonation. The two ring arms are joined through three more CH₂ groups.",
+    [frame("Carbonyl capture",[["n","N≡C⁻",100,160,1],["c","C",380,160],["o","O",380,45,2],["l","CH₂",260,280],["r","CH₂",500,280]],
+    [["pi","c","o",2],["cl","c","l"],["cr","c","r"]],[["n","c"],["pi","o"]])],
+    "Which atom of CN⁻ gives a nitrile linkage?",["Send the cyanide carbon pair to the ketone carbon.","Transfer the π pair to oxygen, leaving an alkoxide."],"Protonation is a separate step.");
+  flow("acyl","Choose the departing group","Collapse the tetrahedral intermediate from ethoxide attacking acetic anhydride. Draw the arrows that advance toward the ester. OAc denotes oxygen bonded to an acetyl group.",
+    [frame("Tetrahedral intermediate",[["c","C",380,180],["o","O⁻",380,45,3],["me","CH₃",380,315],["et","EtO",180,180,2],["ac","OAc",570,180,2]],
+    [["co","c","o"],["cm","c","me"],["ce","c","et"],["ca","c","ac"]],[["o","co"],["ca","ac"]])],
+    "Compare the stability of the two potential leaving anions.",["A lone pair on O⁻ forms the carbonyl π bond.","The C–OAc pair leaves with acetate, stabilized by resonance."],"Expelling ethoxide reverses the addition.");
+  flow("enolate","Alkylate an ambident enolate","Use the carbon-centered contributor of the ethyl acetoacetate enolate. Show C-alkylation with bromoethane in one step.",
+    [frame("Enolate and primary halide",[["a","CH⁻",280,180,1],["k","CH₃CO",125,75],["e","CO₂Et",125,285],["c","CH₂",480,180],["b","Br",655,180,3],["m","CH₃",480,310]],
+    [["ak","a","k"],["ae","a","e"],["cb","c","b"],["cm","c","m"]],[["a","c"],["cb","b"]])],
+    "Locate the electrophilic end of the alkyl halide.",["Use the α-carbon pair to attack the CH₂ bearing Br.","Break C–Br toward Br simultaneously in an SN2 displacement."],"Attacking the terminal methyl would require a carbon leaving group.");
+  flow("conjugate","Crossed aldol coupling","Draw the carbon–carbon bond-forming step between the oxygen-centered acetone enolate and benzaldehyde. End at the alkoxide.",
+    [frame("Enolate and aldehyde",[["o","O⁻",190,55,3],["c","C",190,195],["m","CH₃",65,275],["a","CH₂",333,195],["b","C",520,195],["p","Ph",660,270],["h","H",465,315],["x","O",520,55,2]],
+    [["oc","o","c"],["cm","c","m"],["ca","c","a",2],["bx","b","x",2],["bp","b","p"],["bh","b","h"]],[["o","oc"],["ca","b"],["bx","x"]])],
+    "Both carbonyl groups change bond order.",["Restore the donor C=O using the oxygen lone pair.","Send the enolate π bond to the aldehyde carbon and its C=O π pair to oxygen."],"Using the donor oxygen as the attacking atom fails to form the required C–C bond.");
+  flow("amines","Reduce a benzyl iminium ion","Draw the reduction step for PhCH=N⁺(CH₃)₂ using a simplified borohydride donor. Show the transfer from the explicit B–H bond.",
+    [frame("Iminium and hydride donor",[["b","BH₃⁻",85,190],["h","H",220,190],["c","CH",430,190],["n","N⁺",430,58],["p","Ph",590,265],["l","Me",295,58],["r","Me",565,58]],
+    [["bh","b","h"],["cn","c","n",2],["cp","c","p"],["nl","n","l"],["nr","n","r"]],[["bh","c"],["cn","n"]])],
+    "Find the occupied bond that supplies hydride.",["Transfer the B–H pair to iminium carbon.","Move the C=N π pair onto nitrogen to neutralize it."],"The hydrogen has no free lone pair. Start at the bond.");
 })();

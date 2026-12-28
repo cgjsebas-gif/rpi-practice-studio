@@ -167,6 +167,71 @@ window.CalculusCheck = (() => {
     "C-17":"6/(1+9x^2)","C-18":"ln(x)^3/x",
     "C-21":"pi/6"
   };
+  // Each field is a numeric expression, an enumerated conclusion or a function of p.
+  const responses={
+    "improper-set-1":[["p<1","primitive"],"Enter the condition and value in p, separated by a semicolon. Example format: p>2; 3^(p-2)/(p-2)."],
+    "improper-set-2":[["divergent","-inf","+inf"],"Enter convergent or divergent, then left and right limits separated by semicolons. Use inf or -inf for infinity."],
+    "improper-set-3":[["upper",2,1/Math.sqrt(5)],"For a comparison with 1/x^n on x ≥ 1, enter upper or lower, n, then the integral value."],
+    "improper-set-5":[[320/3,4000/3],"Enter force in kN and work in kJ, separated by a comma."],
+    "polar-set-1":[[2.5,-8.5],"For y = mx + b, enter m, b."],
+    "comparison-set-4":[["divergent",1],"Enter convergent or divergent, then the limit of the terms separated by a comma."],
+    "comparison-set-5":[[1,2],"Enter the interval for p with brackets or parentheses, for example (0,3].","()"],
+    "alternating-study-2":[["conditional","alternating","limit comparison"],"Enter absolute, conditional or divergent, then the signed and absolute series tests separated by semicolons. Use alternating, comparison, limit comparison, ratio or root."],
+    "alternating-study-3":[[.75,"convergent"],"Enter the ratio limit, then convergent or divergent."],
+    "alternating-study-4":[[2/Math.E,"convergent"],"Enter the root limit, then convergent or divergent."],
+    "alternating-study-5":[[49,"overestimate"],"Enter N, then overestimate or underestimate."],
+    "vectors-study-2":[[3,-1,1,5],"For ax + by + cz = d, enter a, b, c, d. Any nonzero common scale works."],
+    "vectors-study-3":[["one sheet",24*Math.PI],"Enter one sheet, two sheets, cone or ellipsoid, then the area separated by a comma."],
+    "partials-study-1":[["<",9,4],"Let Q = x² + 4y². Enter the domain sign, boundary and level value for Q, for example >, 1, 2."],
+    "partials-study-2":[["dne",0,.5],"Enter the limit or DNE, then the limits along y = 0 and y = x², separated by commas."]
+  };
+  for(const [suffix,[expected,guide,brackets]] of Object.entries(responses)){
+    const q=bank.find(p=>p.id==="calculus-2-"+suffix);
+    if(q)Object.assign(q,{format:"fields",expected,guide,brackets});
+  }
+  function fields(p,s,fail){
+    if(s.length>500)fail();
+    let edges="";
+    if(p.brackets){
+      if(!/^[[(].+[)\]]$/.test(s))fail();
+      edges=s[0]+s.slice(-1);
+      s=s.slice(1,-1);
+    }
+    const parts=s.split(/[,;]/).map(v=>v.trim());
+    if(parts.length!==p.expected.length||parts.some(v=>!v))fail();
+    const displays=[],numbers=[];
+    let ok=!edges||edges===p.brackets;
+    p.expected.forEach((target,i)=>{
+      let v=parts[i];
+      if(typeof target==="number"){
+        const e=parse(v),n=e.at(0,0)[0];
+        if(e.variable||e.arbitrary||!Number.isFinite(n))fail();
+        numbers.push(n);
+        displays.push(parse(v,{}).at);
+        if(!p.id.endsWith("vectors-study-2"))ok=ok&&close(n,target);
+      }else if(target==="primitive"){
+        const expr=v.replace(/exp|pi|p/g,t=>t==="p"?"x":t);
+        if(v.replace(/exp/g,"").includes("x"))fail();
+        const e=parse(expr);
+        if(e.arbitrary)fail();
+        displays.push(parse(expr,{}).at.replace(/<mi>x<\/mi>/g,"<mi>p</mi>"));
+        for(const x of [-2.25,-.73,0,.31,.5,.82,.97])ok=ok&&close(e.at(x,0)[0],4**(1-x)/(1-x));
+      }else{
+        v=v.replace(/−/g,"-").replace(/∞|infinity/g,"inf").replace(/^(con|di)verges?$/,"$1vergent")
+          .replace(/^conditionally convergent$/,"conditional").replace(/ test$/,"").replace(/-/g,(m,j)=>j?" ":m)
+          .replace(/ hyperboloid$/,"").replace(/sheeted$/,"sheet").replace(/^does not exist$/,"dne")
+          .replace(/^inf$/,"+inf").replace(/\s+/g," ").trim();
+        if(target==="p<1")v=v.replace(/ /g,"").replace(/^1>p$/,"p<1");
+        if(!/^[a-z0-9+<>=. −≤≥-]{1,40}$/.test(v))fail();
+        displays.push("<mtext>"+v.replace(/</g,"&lt;").replace(/>/g,"&gt;")+"</mtext>");
+        ok=ok&&(v===target||(target==="limit comparison"&&v==="comparison"));
+      }
+    });
+    if(p.id.endsWith("vectors-study-2"))ok=numbers[2]!==0&&numbers.every((n,i)=>close(n/numbers[2],p.expected[i]));
+    let body=displays.join("<mo>,</mo>");
+    if(edges)body="<mo>"+edges[0]+"</mo>"+body+"<mo>"+edges[1]+"</mo>";
+    return {ok,html:'<math display="block">'+body+'</math>'};
+  }
   const rules=new Map();
   for(const p of bank){
     if(p.tool==="math" && (p.mathKey||p.format)){
@@ -205,6 +270,7 @@ window.CalculusCheck = (() => {
   function structured(p,input){
     const fail=()=>{throw Error(p.guide)};
     const s=input.toLowerCase().trim();
+    if(p.format==="fields")return fields(p,s,fail);
     if(p.format==="classification"||p.format==="test"){
       const normalized=s.replace(/\s+/g," ").replace(/^(absolute|conditional)ly convergent$/,"$1").replace(/ convergence$/,"");
       if(p.format==="test"){
@@ -213,7 +279,7 @@ window.CalculusCheck = (() => {
         return {ok:m[1].startsWith("div")&&["limit comparison","comparison","integral"].includes(m[2]),html:""};
       }
       if(!["absolute","conditional","divergent","diverges"].includes(normalized))fail();
-      return {ok:normalized===p.expected,html:""};
+      return {ok:normalized===p.expected,html:"<math><mtext>"+normalized+"</mtext></math>"};
     }
     const interval=p.format==="interval";
     const match=interval?s.match(/^(.*?)\s*;\s*([[(])([^,]+),(.+)([\])])$/):null;
@@ -289,7 +355,13 @@ window.CalculusCheck = (() => {
     const view={};
     try{
       if(p.format&&!work){
-        try{return {html:structured(p,text).html,note:p.guide}}catch{return {html:"",note:p.guide}}
+        try{return {html:structured(p,text).html,note:p.guide}}catch{
+          const body=text.split(/([,;])/).map(v=>{
+            if(/^[,;]$/.test(v))return "<mo>"+v+"</mo>";
+            try{return parse(v,{}).at}catch{return "<mtext>"+v.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")+"</mtext>"}
+          }).join("");
+          return {html:'<math display="block">'+body+'</math>',note:p.guide};
+        }
       }
       if(work && p.tool==="math" && /^\\(sum|lim|int|frac)/.test(text) && window.StudioStem)
         return {html:StudioStem.render("$"+text+"$"),note:"Written notation only"};

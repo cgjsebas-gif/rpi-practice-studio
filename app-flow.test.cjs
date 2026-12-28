@@ -324,7 +324,7 @@ c.state.filters.source="Back exams";
 c.state.filters.query="velocity";
 assert(c.filtered().length>0 && c.filtered().every(p=>p.sourceId && p.hub==="kinematics" && p.type==="Graph interpretation"));
 c.resetLibrary();
-assert.equal(c.filtered().length,1263);
+assert.equal(c.filtered().length,1273);
 
 c.changeCourse("Organic Chemistry I",true);
 const orgHubs=vm.runInContext('hubs.filter(h=>h.course==="Organic Chemistry I")',c);
@@ -481,7 +481,7 @@ assert.equal(listeners.hashchange.length,1);
 assert.equal(listeners.popstate.length,1);
 console.log("PASS 120 questions, 480 options, linked hubs, review missions, route guards and shortcuts");
 const labRows=vm.runInContext('bank.filter(p=>p.courseCode && p.kind!=="choice")',c);
-assert.equal(labRows.length,11);
+assert.equal(labRows.length,21);
 const inputs=["pi/4-1/2","pi/2-1","-1,2,1,-1","pi","pi/2","divergent; limit comparison","conditional","3; (-1,5]","29/48,1/384","1/2","x^3*(ln(x)/3-1/9)+C","cos(x)^5/5-cos(x)^3/3+C","ln(x^2+4)+1.5atan(x/2)+C"];
 for(const p of [...newBank.filter(p=>p.tool==="math" && p.id.endsWith("-01")),...labRows]){
  const raw=p.products?c.MoleculeStudio.encode(p.products.map(({smiles})=>({smiles}))):p.mechanismSteps?c.MechanismStudio.encode({version:1,steps:p.mechanismSteps.map(s=>({arrows:s.expected}))}):inputs.shift();
@@ -610,3 +610,35 @@ for(const [key,letters] of Object.entries(organicKeys)){
  }
 }
 console.log("PASS Batch 3 and 4 keys, chemistry hub membership, tiered help, source and difficulty filters");
+
+const fieldCases={
+ "improper-set-1":"p<1; 4^(1-p)/(1-p)",
+ "improper-set-2":"diverges; -∞; +∞",
+ "improper-set-3":"upper,2,sqrt(5)/5",
+ "improper-set-5":"640/6,8000/6",
+ "polar-set-1":"5/2,-17/2",
+ "comparison-set-4":"divergent; 1",
+ "comparison-set-5":"(1,2)",
+ "alternating-study-2":"conditional; alternating; limit comparison",
+ "alternating-study-3":"6/8,converges",
+ "alternating-study-4":"2*exp(-1),convergent",
+ "alternating-study-5":"49,overestimate",
+ "vectors-study-2":"-6,2,-2,-10",
+ "vectors-study-3":"one-sheet hyperboloid,24*pi",
+ "partials-study-1":"<,9,4",
+ "partials-study-2":"DNE,0,1/2"
+};
+for(const q of [...batch,...set2]){
+ assert(c.CalculusCheck.enabled(q),q.id);
+ const raw=fieldCases[q.id.slice(11)];
+ if(q.format==="fields"){
+  assert.equal(engine.grade(q,raw).status,"correct",q.id+" "+raw);
+  assert.notEqual(engine.grade(q,raw.replace(/[^;,]+$/,"42")).status,"correct");
+  assert(c.CalculusCheck.preview(raw,q).html.includes("<math"));
+ }
+}
+assert.equal(engine.grade(batch.find(p=>p.id.endsWith("comparison-set-5")),"[1,2)").status,"incorrect");
+console.log("PASS all 50 engineering questions enabled, compound answers checked");
+c.browseEngineeringSet("CHEM 2260",3);
+assert.equal(c.filtered().length,10);
+for(const kind of ["mechanism","molecule"])assert.equal(c.filtered().filter(p=>p.kind===kind).length,5);

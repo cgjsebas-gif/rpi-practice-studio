@@ -1182,7 +1182,7 @@ function bootStudio() {
     render();
   }
   function browseEngineeringSet(code,index){
-    const match=bank.find(p=>p.courseCode===code && p.sourceTag?.endsWith("Engineering set "+index));
+    const match=bank.find(p=>p.courseCode===code && p.sourceTag?.endsWith(index===3?"Product and mechanism pairs":"Engineering set "+index));
     if(!match)return;
     changeCourse(match.subject,true);
     state.filters.source=match.sourceTag;
@@ -1191,6 +1191,7 @@ function bootStudio() {
   function coverage() {
     return `${heading("HONEST COVERAGE", "What is covered—and what is still missing.", "Explore course totals, original practice sets and past exam sources. Your instructor determines current exam coverage.")}<div class="stat-grid"><div><b>${hubs.length}</b><span>Learning hubs</span></div><div><b>${hubs.reduce((n, h) => n + h.examples.length, 0)}</b><span>Worked-example views · shared problem bank</span></div><div><b>${bank.length}</b><span>Practice questions across ${courses.length} courses</span></div><div><b>${bank.filter(p=>p.sourceTag?.includes("Engineering set ")).length}</b><span>Original engineering set questions</span></div></div><section class="panel"><h2>Curriculum map</h2><p>Select a course to browse its questions or a topic to open its learning hub.</p>
     <div class="actions">${courses.map(c=>`<button type="button" onclick="changeCourse('${esc(c)}',true);go('library')">${esc(c)} · ${bank.filter(p=>p.subject===c).length}</button>`).join("")}</div>
+    <div class="actions"><button type="button" onclick="browseEngineeringSet('CHEM 2260',3)">Organic Chemistry II · Product and mechanism pairs · 10</button></div>
     ${[...StudioCourses.catalog.values()].map(({name,code})=>{
       const sets=bank.filter(p=>p.subject===name&&p.sourceTag?.includes("Engineering set "));
       return `<details><summary>${esc(code)} · ${sets.length} original engineering questions</summary><p>Written for the supplied topic outline. These sets use university exam formats and contain no copied past-exam questions.</p><div class="actions">${[...new Set(sets.map(p=>p.sourceTag))].map(tag=>`<button type="button" onclick="browseEngineeringSet('${esc(code)}',${tag.endsWith(' 1')?1:2})">${esc(tag)} · ${sets.filter(p=>p.sourceTag===tag).length}</button>`).join("")}</div></details>`;
