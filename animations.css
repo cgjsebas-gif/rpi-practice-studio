@@ -1,0 +1,120 @@
+:root { --settle:cubic-bezier(.22,1,.36,1); }
+#content > .page-head, #app .feedback, #app .heat-cell.qualified {animation:none}
+.topic-attempts {display:block;width:100%;height:6px;margin-top:5px;accent-color:var(--accent)}
+.os-boot,.planet-launch,.sector-warp,.sky-glints,
+.os-boot *,.planet-launch *,.sector-warp * {pointer-events:none}
+.os-boot,.planet-launch,.sector-warp {position:fixed;z-index:9999}
+.os-boot {
+  inset:0;display:grid;place-content:center;justify-items:center;gap:36px;
+  color:#a8fff1;text-align:center;font:700 clamp(10px,2vw,14px)/1.6 monospace;letter-spacing:.12em;
+  background:radial-gradient(1px 1px at 12px 18px,#acdaff 90%,transparent) 0 0/91px 123px,
+    radial-gradient(1px 1px at 22px 5px,#f59bbb 90%,transparent) 0 0/147px 81px,
+    radial-gradient(ellipse at center,#112747,#070b1c 60%);
+  animation:os-split 300ms steps(24) 350ms both;
+}
+.lock-target {position:relative;width:96px;height:96px;animation:lock 180ms var(--settle) both}
+.os-boot .brand-planet,.planet-launch .sector-planet {width:100%;height:100%;display:block;image-rendering:pixelated}
+.lock-target::after {content:"";position:absolute;inset:0;border:2px dashed #68fff3;border-radius:50%;
+  box-shadow:0 0 0 6px #69dafe30,0 0 0 8px #69dafe85;animation:radar 350ms steps(12) both}
+@keyframes lock {from{opacity:0;transform:scale(.65)} 75%{transform:scale(1.06)}}
+@keyframes radar {from{transform:scale(.6)}to{transform:scale(1.6);opacity:0}}
+@keyframes os-split {from{clip-path:inset(0)}to{clip-path:inset(50% 0)}}
+@keyframes settle {from{opacity:0;transform:translate(var(--dx,0px),var(--dy,8px))}}
+@keyframes reveal {from{opacity:.35;transform:scale(.985)}}
+@keyframes unfold {from{opacity:.5;transform:translateY(10px);clip-path:inset(0 0 100%)}to{clip-path:inset(0)}}
+@keyframes glide {from{transform:translate(var(--nav-x,0),var(--nav-y,0))}}
+@keyframes scan {from{clip-path:inset(0 100% 0 0)}65%{clip-path:inset(0)}to{clip-path:inset(0 0 0 100%)}}
+@keyframes flash {0%,100%{opacity:0}30%{opacity:1}}
+@keyframes rise {from{transform:scaleX(0)}}
+@keyframes blink {50%,100%{opacity:0}}
+@keyframes launch {to{opacity:0;transform:scale(1.45)}}
+@keyframes zoom {from{opacity:0;transform:scale(.15)}32%{opacity:.74}to{opacity:0;transform:scale(1.4)}}
+@keyframes pop {45%{transform:scale(1.045)}}
+@keyframes glimmer {from{opacity:.12}to{opacity:.9}}
+@keyframes ripple {from{opacity:.12;transform:translateX(-4px)}to{opacity:.55;transform:translateX(5px)}}
+@keyframes quick-fade {from{opacity:.38}to{opacity:1}}
+
+[data-motion=boot] .topbar {--dy:-8px;animation:settle 180ms var(--settle) 600ms backwards}
+[data-motion=boot] .hero {animation:reveal 220ms var(--settle) 630ms backwards}
+:is([data-motion=home],[data-motion=boot]) :is(.stat-grid>div,.course-card),
+[data-motion=library] :is(.problem-row,.topic-card),
+:is([data-motion=skills],[data-motion=assignments]) :is(.assignment-card,.skill-item,.skill-satellite-grid>*) {
+  animation:settle 160ms var(--settle) var(--arrival,0ms) backwards;
+}
+[data-motion=library] :is(.problem-row,.topic-card) {animation-duration:180ms}
+:is([data-motion=skills],[data-motion=assignments]) {--dx:-8px;--dy:0px}
+[data-motion=home] .hero,[data-motion=mistakes] .page-head,[data-motion=launch] .page-head {position:relative}
+[data-motion=home] .hero::after,[data-motion=mistakes] .page-head::after,[data-motion=launch] .page-head::after {
+  content:"";position:absolute;inset:0 0 auto;height:3px;background:var(--course);pointer-events:none;
+  animation:scan 250ms steps(22) both;
+}
+[data-motion=mistakes] .page-head::after {background:linear-gradient(90deg,#ffb560,#fd8083)}
+:is([data-motion=learn],[data-motion=hub]) #content {animation:unfold 240ms var(--settle)}
+[data-motion=launch] #content {--dx:12px;--dy:0px;animation:settle 240ms var(--settle)}
+.planet-launch {border-radius:50%;box-shadow:0 0 18px var(--launch-color);animation:launch 140ms ease-out forwards}
+:is([data-motion=bookmarks],[data-motion=reference]) #content {--dy:12px;animation:settle 180ms var(--settle)}
+:is([data-motion=bookmarks],[data-motion=reference]) .page-head h1::after {
+  content:"_";color:var(--accent);animation:blink 600ms steps(1) 2 forwards;pointer-events:none;
+}
+:is([data-motion=progress],[data-motion=coverage]) progress {transform-origin:left;animation:rise 320ms ease-out}
+:is([data-motion=progress],[data-motion=coverage]) .stat-grid b {font-variant-numeric:tabular-nums}
+[data-motion=builder] #content form.panel,[data-motion=library] :is(.problem-row,.topic-card),#app .answer-tick {position:relative}
+[data-motion=builder] #content form.panel::after,[data-motion=library] :is(.problem-row,.topic-card)::after,#app .answer-tick::after {
+  content:"";position:absolute;inset:0;border-radius:inherit;border:2px solid var(--pulse,var(--course));
+  box-shadow:inset 0 0 10px color-mix(in srgb,var(--pulse,var(--course)) 22%,transparent);
+  opacity:0;animation:flash 180ms ease-out var(--arrival,0ms) backwards;pointer-events:none;
+}
+[data-motion=builder] #content form.panel::after {animation-duration:240ms}
+#app .answer-tick.correct {--pulse:#48dfac}
+#app .answer-tick:is(.incorrect,.invalid) {--pulse:#ffb560}
+[data-motion=skills] .skill-item:has(input:checked) strong {position:relative;display:inline-block;overflow:hidden}
+[data-motion=skills] .skill-item:has(input:checked) strong::after {
+  content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 42%,#90ffed99 50%,transparent 58%);
+  pointer-events:none;animation:sheen 180ms steps(12) var(--arrival,0ms) both;
+}
+@keyframes sheen {from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+.sector-warp {inset:0;overflow:hidden;animation:zoom 300ms var(--settle) both}
+.sector-warp i {position:absolute;left:50%;top:50%;width:11vmax;height:2px;transform-origin:left;background:linear-gradient(90deg,transparent,#8cfff7)}
+.sector-warp i:nth-child(3n) {background:linear-gradient(90deg,transparent,#ff8ab2)}
+[data-motion=orbitarium] :is(.orbit-space,.orbit-head) {animation:reveal 300ms var(--settle)}
+
+@media (prefers-reduced-motion:no-preference) {
+  [data-fx=full] #app:not([data-route=practice]) :is(.nav-item,.course-icon,.course-card>span:last-child) {
+    transition:transform 150ms var(--settle);
+  }
+  [data-fx=full] #app:not([data-route=practice]) .nav-item:hover {transform:translateX(2px)}
+  [data-fx=full] #app .nav-item.active {position:relative;box-shadow:none}
+  [data-fx=full] .nav-item.active::before {content:"";position:absolute;left:0;top:15%;height:70%;width:3px;background:var(--accent);border-radius:2px;pointer-events:none}
+  [data-motion] .nav-item.active::before {animation:glide 180ms var(--settle)}
+  [data-fx=full] .course-card:is(:hover,:focus-visible) .course-icon {transform:translateY(-3px);filter:drop-shadow(0 2px 5px color-mix(in srgb,var(--course) 45%,transparent))}
+  [data-fx=full] .course-card :is(.course-icon,span:last-child) {display:inline-block}
+  [data-fx=full] .course-card:is(:hover,:focus-visible)>span:last-child {transform:translateX(3px)}
+  [data-fx=full] #app:not([data-route=practice]) .search {position:relative}
+  [data-fx=full] #app:not([data-route=practice]) .search::after {
+    content:"";position:absolute;inset:-4px;pointer-events:none;border:1px solid var(--accent);border-radius:12px;
+    opacity:0;transform:scale(.97);transition:transform 150ms var(--settle),opacity 150ms;
+  }
+  [data-fx=full] #app:not([data-route=practice]) .search:focus-within::after {opacity:.7;transform:none}
+  [data-fx=full] #app .streak-pill.changed {animation:pop 180ms var(--settle)}
+  [data-fx=full] #app .streak-pill.changed span:first-child {display:inline-block;animation:lock 180ms var(--settle)}
+  [data-fx=full] #app::before,[data-fx=full] #app::after {animation-timing-function:steps(12)}
+  [data-fx=full] .sky-glints {position:absolute;inset:0;z-index:-2;overflow:hidden}
+  [data-fx=full] .sky-glints::before,[data-fx=full] .sky-glints::after {
+    content:"";position:absolute;width:2px;height:2px;left:63%;top:12%;pointer-events:none;
+    background:#fff;box-shadow:5vw 20px #ffc498,12vw -5px #fff,18vw 23px #7bfff1,1vw 43px #ff9dc4,20vw 2px #fff;
+    animation:glimmer 2.8s steps(8) infinite alternate;
+  }
+  [data-fx=full] .sky-glints::after {top:80%;left:72%;height:1px;width:4%;background:#ffdc86;
+    box-shadow:14px 4px #ff9389,-18px 12px #ffe2a8,28px 18px #ff8aa7,-45px 8px #69dafe;
+    animation:ripple 3.6s steps(10) infinite alternate;
+  }
+}
+@media(max-width:760px){[data-fx=full] .sky-glints {height:164px}}
+#app[data-route=practice] *,#app[data-route=practice]::before,#app[data-route=practice]::after {animation:none;transition:none}
+html[data-fx=minimal] #app[data-motion=fade] #content,html[data-fx=minimal] #app :is(.answer-tick,.streak-pill.changed) {animation:quick-fade 120ms linear!important}
+html[data-paused] #app,html[data-paused] #app *,html[data-paused] #app::before,html[data-paused] #app::after,
+html[data-paused] #app *::before,html[data-paused] #app *::after {animation-play-state:paused!important}
+@media(prefers-reduced-motion:reduce){
+  .os-boot,.sector-warp,.planet-launch,.sky-glints {display:none}
+  #app *::before,#app *::after {animation:none!important;transition:none!important}
+}

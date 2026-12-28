@@ -87,5 +87,10 @@ window.StudioRouter = (() => {
         }
       : { page: "notfound" };
   }
-  return { encode, decode, courses, slug };
+  function mounted(route, feedback) {
+    // Filter, draft and timer updates can replace the DOM without a navigation.
+    const key = [route.page, route.course, route.page === "hub" ? route.id : ""].join("/");
+    window.StudioMotion?.mount(route.page, key, feedback);
+  }
+  return { encode, decode, courses, slug, mounted };
 })();

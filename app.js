@@ -598,6 +598,7 @@ function bootStudio() {
   }
   function render() {
     try {
+      window.StudioMotion?.before();
       renderView();
       if (window.__bootTimer!=null){
         clearTimeout(window.__bootTimer);
@@ -653,6 +654,7 @@ function bootStudio() {
     tick();
     if (r.page === "orbitarium") Orbitarium.mount();
     if (r.page === "assignments") Orbitarium.assignmentMount();
+    if (window.StudioMotion) window.StudioRouter?.mounted?.(routeForState(), feedback);
   }
   function home() {
     let total = E.stats(state.attempts, problemIds),
@@ -1022,9 +1024,11 @@ function bootStudio() {
       if((current().sourceId || current().paper) && $("answer")){
         $("answer").value=String(option);
         document.querySelectorAll("[data-answer-option]").forEach((el,i)=>el.setAttribute("aria-pressed",String(i===index)));
+        window.StudioMotion?.selection();
         return;
       }
       render();
+      window.StudioMotion?.selection();
     }
   }
   function finalReview(p,r){
@@ -1175,10 +1179,17 @@ function bootStudio() {
       r.error || `${v} ${a} = ${Number(r.value.toPrecision(10))} ${b}`;
   }
   function progress() {
-    return `${heading("ACTIVITY, NOT A MASTERY CLAIM", "Your progress & personal notes.", "Viewing, practicing and self-assessment are recorded separately. Repeated independent practice is stronger evidence than a single correct answer.")}<section class="panel"><h2>Keep a backup</h2><button class="primary" onclick="openBackup()">Full backup & restore</button><p>Data stays in this browser and is not synced to an account. Version 1 progress is migrated without changing its original storage key. Export regularly or before switching devices.</p><div class="actions"><button class="primary" onclick="exportData()">Export progress</button><button onclick="openBackup()">Import backup</button><input id="import-file" hidden type="file" accept="application/json" onchange="importData(this.files[0])">${rawRecovery ? "<button onclick=\"download(rawRecovery,'rpi-original-recovery.json')\">Export original recovery copy</button>" : ""}<button class="danger" onclick="resetProgress()">Reset progress…</button></div><p id="import-status" role="status"></p></section><section class="panel"><h2>Practice by topic</h2><div class="table-scroll"><table><thead><tr><th>Topic</th><th>Viewed recently</th><th>Distinct attempted</th><th>Correct / attempts</th><th>Self-assessed</th></tr></thead><tbody>${hubs
+    const totals = E.stats(state.attempts, problemIds);
+    return `${heading("ACTIVITY, NOT A MASTERY CLAIM", "Your progress & personal notes.", "Viewing, practicing and self-assessment are recorded separately. Repeated independent practice is stronger evidence than a single correct answer.")}
+    <div class="stat-grid">
+      <div><b>${totals.unique}</b><span>Distinct problems attempted</span></div>
+      <div><b>${totals.attempts}</b><span>Total attempts</span></div>
+      <div><b>${totals.correct}</b><span>Correct attempts, including self-assessment</span></div>
+      <div><b>${totals.self}</b><span>Self-assessed attempts</span></div>
+    </div><section class="panel"><h2>Keep a backup</h2><button class="primary" onclick="openBackup()">Full backup & restore</button><p>Data stays in this browser and is not synced to an account. Version 1 progress is migrated without changing its original storage key. Export regularly or before switching devices.</p><div class="actions"><button class="primary" onclick="exportData()">Export progress</button><button onclick="openBackup()">Import backup</button><input id="import-file" hidden type="file" accept="application/json" onchange="importData(this.files[0])">${rawRecovery ? "<button onclick=\"download(rawRecovery,'rpi-original-recovery.json')\">Export original recovery copy</button>" : ""}<button class="danger" onclick="resetProgress()">Reset progress…</button></div><p id="import-status" role="status"></p></section><section class="panel"><h2>Practice by topic</h2><div class="table-scroll"><table><thead><tr><th>Topic</th><th>Viewed recently</th><th>Distinct attempted</th><th>Correct / attempts</th><th>Self-assessed</th></tr></thead><tbody>${hubs
       .map((h) => {
         let st = E.stats(state.attempts, h.problems);
-        return `<tr><th><button class="text-link" onclick="go('hub','${h.id}')">${h.title}</button></th><td>${state.visited.includes(h.id) ? "Yes" : "Not in recent list"}</td><td>${st.unique}/${h.problems.length}</td><td>${st.correct}/${st.attempts}</td><td>${st.self}</td></tr>`;
+        return `<tr><th><button class="text-link" onclick="go('hub','${h.id}')">${h.title}</button></th><td>${state.visited.includes(h.id) ? "Yes" : "Not in recent list"}</td><td>${st.unique}/${h.problems.length}<progress class="topic-attempts" aria-label="${esc(h.title)} attempted" value="${st.unique}" max="${h.problems.length||1}"></progress></td><td>${st.correct}/${st.attempts}</td><td>${st.self}</td></tr>`;
       })
       .join(
         "",
