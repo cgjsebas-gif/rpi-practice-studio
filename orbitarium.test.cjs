@@ -51,3 +51,33 @@ test('Automatic assignment pool includes every new realm with matching story and
     assert(w.bio.includes(creature)&&w.bio.includes(w.realm));
   }
 });
+test('Design cycles span sectors and keep identities, timing, variants and saved choices',()=>{
+  const planets=Array.from({length:99},(_,i)=>C.normalize({id:'legacy'+i,title:'Problem '+i,theme:'ice',completed:true,dueAt:'2026-11-01',completedAt:'2026-11-0'+(1+i%4)}));
+  const identity=()=>planets.map(p=>[p.key,p.title,p.completedAt,p.dueAt,C.moonCount(p),C.world(p).name]);
+  const verify=()=>{
+    for(let start=0;start<planets.length;start+=16){
+      const group=planets.slice(start,start+16);
+      assert.equal(new Set(group.map(p=>C.world(p).src)).size,group.length);
+    }
+  };
+  const before=identity();
+  assert(C.distribute(planets));verify();
+  assert.equal(planets.slice(0,16).filter(p=>C.themes[p.theme].realm).length,8);
+  assert(!C.distribute(planets));
+  const target=planets.find(p=>p.theme==='forest'),prior=planets[0].theme;
+  assert.equal(C.chooseDesign(planets,planets[0],'fungal'),target);
+  assert.equal(target.theme,prior);
+  assert.deepEqual(identity(),before);verify();
+  const saved=planets.map(p=>C.normalize(JSON.parse(JSON.stringify(p))));
+  assert(!C.distribute(saved));assert.deepEqual(saved.map(p=>p.theme),planets.map(p=>p.theme));
+  planets.splice(3,1);C.distribute(planets);verify();
+  const incremental=[];
+  for(const p of planets){
+    incremental.push({...p,design:undefined});
+    C.distribute(incremental);
+  }
+  for(let i=0;i<incremental.length;i+=16){
+    const group=incremental.slice(i,i+16);
+    assert.equal(new Set(group.map(p=>C.world(p).src)).size,group.length);
+  }
+});

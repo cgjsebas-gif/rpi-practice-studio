@@ -132,10 +132,17 @@ window.Orbitarium = (() => {
       if(C.moonCount(world)!==null)eligible.push(world);
     }
     data.planets=eligible;
+    const changed=C.distribute(eligible);
+    for(const p of eligible){
+      const a=records.get(p.key);
+      a.theme=p.theme;
+      a.design=p.design;
+    }
     for(const a of data.assignments)
       a.isLateSubmission=!!a.completed && C.timing(a.planet||a).status==="late";
+    return changed;
   }
-  reconcileTiming();
+  const upgraded=reconcileTiming();
   lectures=C.lectureRecords(lectures,data.planets);
   data.lectures = lectures;
   function timingLabel(p) {
@@ -158,14 +165,15 @@ window.Orbitarium = (() => {
       );
     }
   };
-  if (removedCalendar) {
+  if (removedCalendar||upgraded) {
     try {
       save();
-      message = `Archived ${removedCalendar} untagged calendar records. Only [ASSIGNMENT] and [DEADLINE] calendar titles are imported.`;
+      if(removedCalendar)message = `Archived ${removedCalendar} untagged calendar records. Only [ASSIGNMENT] and [DEADLINE] calendar titles are imported.`;
     } catch (err) {
       message = err.message;
     }
   }
+  const cycleNote=`Each group of ${C.cycleSize} planets uses every design once. Choosing a used design swaps artwork within that group.`;
   const options = () =>
     Object.entries(C.themes)
       .map(([k, v]) => `<option value="${k}">${e(v.realm ? v.realm+" · "+v.name : v.name)}</option>`)
@@ -263,6 +271,11 @@ window.Orbitarium = (() => {
     let t = orbitTime,
       last = -100,
       positions = [], moonPositions=[], satellitePositions = [], signalPositions=[];
+    const stars=Array.from({length:170},(_,i)=>{
+      const n=C.hash("star"+i);
+      return {x:n%1000,y:(n>>>10)%620,size:i%4?2:3,color:i%3?"#8399c6":"#d6ecff",
+        phase:n%628/100,rate:.72+(n>>>21)%145/100};
+    });
     const type=centerType();
     function redraw(){
       if(still&&canvas.isConnected){
@@ -284,11 +297,13 @@ window.Orbitarium = (() => {
       if(!still&&!document.hidden)orbitTime=t+=delta*.000072;
       ctx.fillStyle = "#060713";
       ctx.fillRect(0, 0, 1000, 620);
-      for (let i = 0; i < 170; i++) {
-        let n = C.hash("star" + i);
-        ctx.fillStyle = i % 3 ? "#596b91" : "#d6ecff";
-        ctx.fillRect(n % 1000, (n >>> 10) % 620, i % 4 === 0 ? 3 : 2, 2);
+      for(const star of stars){
+        const wave=Math.sin(star.phase+t/.072*star.rate);
+        ctx.globalAlpha=still?.63:.22+.76*((1+wave)/2)**2;
+        ctx.fillStyle=star.color;
+        ctx.fillRect(star.x,star.y,star.size,2);
       }
+      ctx.globalAlpha=1;
       ctx.save();
       if(arcade&&!still){ctx.setLineDash([6,10]);ctx.lineDashOffset=-t*40}
       ctx.strokeStyle = arcade?"#36516e":"#29314c";
@@ -403,7 +418,7 @@ window.Orbitarium = (() => {
   function addForm() {
     modal(
       "FORGE A NEW WORLD",
-      `<form id="planet-form"><label>Completed assignment<input name="title" required maxlength="180" placeholder="e.g. Related rates problem set"></label><label>Course or topic<input name="topic" required maxlength="120" placeholder="Calculus I"></label><label>Completion date<input name="completedAt" type="date" required max="${new Date().toLocaleDateString("en-CA")}" value="${new Date().toLocaleDateString("en-CA")}"></label><label>Due date (optional)<input name="due" type="date"></label><label>Planet theme<select name="theme"><option value="auto">Automatic · all worlds</option>${options()}</select></label><label>Captain’s log<textarea name="notes" maxlength="2000" placeholder="What did you learn?"></textarea></label><label class="check"><input type="checkbox" required> I completed this assignment.</label><button type="submit">Save completion</button><p id="orbit-form-status" role="status"></p></form>`,
+      `<form id="planet-form"><label>Completed assignment<input name="title" required maxlength="180" placeholder="e.g. Related rates problem set"></label><label>Course or topic<input name="topic" required maxlength="120" placeholder="Calculus I"></label><label>Completion date<input name="completedAt" type="date" required max="${new Date().toLocaleDateString("en-CA")}" value="${new Date().toLocaleDateString("en-CA")}"></label><label>Due date (optional)<input name="due" type="date"></label><label>Planet theme<select name="theme"><option value="auto">Automatic · all worlds</option>${options()}</select></label><small>${cycleNote}</small><label>Captain’s log<textarea name="notes" maxlength="2000" placeholder="What did you learn?"></textarea></label><label class="check"><input type="checkbox" required> I completed this assignment.</label><button type="submit">Save completion</button><p id="orbit-form-status" role="status"></p></form>`,
     );
     document.getElementById("planet-form").onsubmit = (ev) => {
       ev.preventDefault();
@@ -416,6 +431,10 @@ window.Orbitarium = (() => {
         });
         data.planets = C.merge(data.planets, [p]);
         data.assignments.push({ ...p, due: p.dueAt || "", planet: p });
+        if(Object.hasOwn(C.themes,raw.theme)){
+          reconcileTiming();
+          C.chooseDesign(data.planets,data.planets.find(q=>q.key===p.key),raw.theme);
+        }
         save();
         window.StudyConsistency?.record("mission",p.key);
         document.getElementById("orbit-dialog").close();
@@ -537,13 +556,14 @@ window.Orbitarium = (() => {
     const w = C.world(p);
     modal(
       w.name,
-      `<div class="planet-profile ${p.isLateSubmission ? "planet--late" : ""}"><div class="surface"><img src="${w.src}" alt="${e(w.alt)}" style="filter:hue-rotate(${w.hue}deg);transform:scaleX(${w.flip?-1:1})"></div><div class="survey-line"><span>${e(w.realm)} · ${e(C.themes[p.theme].name)} / Surface survey</span><button type="button" class="scene-fx">FX</button></div></div>${moonLinks(p,i)}<section class="world-story">${w.bio.split("\n\n").map(text=>`<p>${e(text)}</p>`).join("")}</section><h3>${e(p.title)}</h3><p>${e(p.topic)}</p><p>Completed: ${e(p.completedAt?.slice(0, 10) || "Date not recorded")}<br>Due: ${e(dueLabel(p.dueAt))}<br>Source: ${e(p.source)}</p><p class="moon-label">${e(timingLabel(p))}</p><button onclick="Orbitarium.editDates(${data.assignments.findIndex(a => a.key === p.key)})">Edit due / submission dates</button><p>${e(p.notes)}</p><label>Change world theme<select id="planet-theme">${options()}</select></label><button id="save-theme">Save theme</button>`,
+      `<div class="planet-profile ${p.isLateSubmission ? "planet--late" : ""}"><div class="surface"><img src="${w.src}" alt="${e(w.alt)}" style="filter:hue-rotate(${w.hue}deg);transform:scaleX(${w.flip?-1:1})"></div><div class="survey-line"><span>${e(w.realm)} · ${e(C.themes[p.theme].name)} / Surface survey</span><button type="button" class="scene-fx">FX</button></div></div>${moonLinks(p,i)}<section class="world-story">${w.bio.split("\n\n").map(text=>`<p>${e(text)}</p>`).join("")}</section><h3>${e(p.title)}</h3><p>${e(p.topic)}</p><p>Completed: ${e(p.completedAt?.slice(0, 10) || "Date not recorded")}<br>Due: ${e(dueLabel(p.dueAt))}<br>Source: ${e(p.source)}</p><p class="moon-label">${e(timingLabel(p))}</p><button onclick="Orbitarium.editDates(${data.assignments.findIndex(a => a.key === p.key)})">Edit due / submission dates</button><p>${e(p.notes)}</p><label>Change world theme<select id="planet-theme">${options()}</select></label><small>${cycleNote}</small><button id="save-theme">Save theme</button>`,
     );
     window.OrbitMotion?.viewer(document.getElementById("orbit-dialog"),w);
     document.getElementById("planet-theme").value = p.theme;
     document.getElementById("save-theme").onclick = () => {
       try {
-        p.theme = document.getElementById("planet-theme").value;
+        const other=C.chooseDesign(data.planets,p,document.getElementById("planet-theme").value);
+        message=other?"Swapped designs with "+C.world(other).name+". Assignments and moons stayed in place.":"World design saved.";
         const a = data.assignments.find((a) => a.key === p.key);
         if (a) a.planet = { ...p };
         save();
@@ -881,6 +901,7 @@ window.Orbitarium = (() => {
             completed: true,
             completedAt: a.planet?.completedAt || new Date().toISOString(),
             theme: a.planet?.theme,
+            design: a.planet?.design,
           },
           a.source,
           a.calendar,

@@ -228,6 +228,7 @@
       completedAt: date,
       dueAt,
       isLateSubmission: timing({ dueAt, completedAt: date }).status === "late",
+      ...(Object.hasOwn(themes,e.design)?{design:e.design}:{}),
       theme: Object.hasOwn(themes, e.theme)
         ? e.theme
         : Object.keys(themes)[hash(key) % Object.keys(themes).length],
@@ -272,6 +273,49 @@
     rift:["Local maps include the hour beside every distance.","On @ the surest sign of land is the smell of rain in a sky without clouds.","The glow of the core shines through cracks even in the darkest island."]
   };
   const variants={crystal:["storm",27],rose:["desert",-34],fungal:["forest",50],ringed:["cloud",108]};
+  // Only earned worlds consume slots. Recoloring a world still uses its base art.
+  const familyOf=theme=>Object.hasOwn(variants,theme)?variants[theme][0]:theme;
+  const originals=Object.keys(atlas), additions=Object.keys(discoveries);
+  const cycleSize=originals.length+additions.length;
+  function designDeck(seed){
+    function shuffle(keys){
+      const result=keys.slice();
+      for(let i=result.length-1;i>0;i--){
+        const j=hash(seed+":"+keys[0]+":"+i)%(i+1);
+        [result[i],result[j]]=[result[j],result[i]];
+      }
+      return result;
+    }
+    const old=shuffle(originals);
+    return shuffle(additions).flatMap((id,i)=>[id,old[i]]);
+  }
+  function distribute(planets){
+    let changed=false;
+    for(let start=0;start<planets.length;start+=cycleSize){
+      const group=planets.slice(start,start+cycleSize),used=new Set(),empty=[];
+      const previous=start?familyOf(planets[start-1].theme):null;
+      for(const p of group){
+        const id=familyOf(p.design);
+        if(!Object.hasOwn(themes,p.design)||used.has(id))empty.push(p);
+        else {used.add(id);p.theme=p.design}
+      }
+      if(!empty.length)continue;
+      const deck=designDeck(group[0].key).filter(id=>!used.has(id));
+      if(empty[0]===group[0]&&deck[0]===previous&&deck.length>1)deck.push(deck.shift());
+      empty.forEach((p,i)=>{p.theme=p.design=deck[i]});
+      changed=true;
+    }
+    return changed;
+  }
+  function chooseDesign(planets,p,theme){
+    const i=planets.indexOf(p);
+    if(i<0||!Object.hasOwn(themes,theme))return;
+    const start=i-i%cycleSize;
+    const other=planets.slice(start,start+cycleSize).find(q=>q!==p&&familyOf(q.theme)===familyOf(theme));
+    if(other)other.design=other.theme=p.theme;
+    p.design=p.theme=theme;
+    return other;
+  }
   const syllables=[
     "Ae Ar Bel Cael Cor Dra El Faen Gal Hal Iri Jun Kai Lys Mor Nae Or Pyr Qua Ryl Sol Tar Ura Ves Wyr Xan Yva Zeph",
     "la ma ve ri na ne si lo th ra li va ro da ni ka sa lu ye fe ta mi",
@@ -360,7 +404,7 @@
   }
   root.OrbitCore = {
     preferences, lectureRecords, sectorLimits, lectureSlot,
-    themes,
+    themes,distribute,chooseDesign,cycleSize,
     themeFor,
     hash,
     eligible,
