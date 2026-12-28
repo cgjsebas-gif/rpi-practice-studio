@@ -1,24 +1,38 @@
 :root { --settle:cubic-bezier(.22,1,.36,1); }
 #content > .page-head, #app .feedback, #app .heat-cell.qualified {animation:none}
 .topic-attempts {display:block;width:100%;height:6px;margin-top:5px;accent-color:var(--accent)}
-.os-boot,.planet-launch,.sector-warp,.sky-glints,
-.os-boot *,.planet-launch *,.sector-warp * {pointer-events:none}
+.planet-launch,.sector-warp,.sky-glints,
+.os-enter *,.planet-launch *,.sector-warp * {pointer-events:none}
 .os-boot,.planet-launch,.sector-warp {position:fixed;z-index:9999}
-.os-boot {
-  inset:0;display:grid;place-content:center;justify-items:center;gap:36px;
+body:has(.os-boot[open]) {overflow:hidden}
+dialog.os-boot {
+  inset:0;margin:0;padding:0;border:none;border-radius:0;width:100%;height:100%;max-width:none;max-height:none;
   color:#a8fff1;text-align:center;font:700 clamp(10px,2vw,14px)/1.6 monospace;letter-spacing:.12em;
   background:radial-gradient(1px 1px at 12px 18px,#acdaff 90%,transparent) 0 0/91px 123px,
     radial-gradient(1px 1px at 22px 5px,#f59bbb 90%,transparent) 0 0/147px 81px,
     radial-gradient(ellipse at center,#112747,#070b1c 60%);
-  animation:os-split 300ms steps(24) 350ms both;
 }
-.lock-target {position:relative;width:96px;height:96px;animation:lock 180ms var(--settle) both}
+.os-boot .os-enter,.os-boot .os-enter:hover,.os-boot .os-enter:focus {
+  display:grid;place-content:center;justify-items:center;gap:24px;width:100%;min-height:100%;
+  color:inherit;background:transparent;border:none;font:inherit;letter-spacing:inherit;outline:none;box-shadow:none;
+}
+.os-boot .os-prompt {font:600 clamp(14px,2vw,17px)/1.6 system-ui;letter-spacing:.01em;color:#f4f8ff;
+  border:1px solid #56babe;padding:10px 18px;background:#102338;border-radius:7px}
+.os-track {height:4px;width:min(240px,68vw);background:repeating-linear-gradient(90deg,#76f6e5 0 9px,transparent 9px 12px)}
+@media(prefers-reduced-motion:no-preference) {
+  [data-fx=full] .os-track {animation:os-load 2500ms steps(20) both;transform-origin:left}
+  [data-fx=full] .os-status {animation:os-load 850ms steps(30) both}
+  [data-fx=full] .os-prompt {animation:pop 180ms 2320ms var(--settle)}
+  [data-fx=full] .os-boot .lock-target {animation:lock 350ms var(--settle) both}
+  [data-fx=full] .os-boot .lock-target::after {animation:radar 1250ms steps(25) 2 both}
+}
+.lock-target {position:relative;width:96px;height:96px}
 .os-boot .brand-planet,.planet-launch .sector-planet {width:100%;height:100%;display:block;image-rendering:pixelated}
 .lock-target::after {content:"";position:absolute;inset:0;border:2px dashed #68fff3;border-radius:50%;
-  box-shadow:0 0 0 6px #69dafe30,0 0 0 8px #69dafe85;animation:radar 350ms steps(12) both}
+  box-shadow:0 0 0 6px #69dafe30,0 0 0 8px #69dafe85;opacity:0}
 @keyframes lock {from{opacity:0;transform:scale(.65)} 75%{transform:scale(1.06)}}
-@keyframes radar {from{transform:scale(.6)}to{transform:scale(1.6);opacity:0}}
-@keyframes os-split {from{clip-path:inset(0)}to{clip-path:inset(50% 0)}}
+@keyframes radar {from{opacity:1;transform:scale(.6)}to{transform:scale(1.6);opacity:0}}
+@keyframes os-load {from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
 @keyframes settle {from{opacity:0;transform:translate(var(--dx,0px),var(--dy,8px))}}
 @keyframes reveal {from{opacity:.35;transform:scale(.985)}}
 @keyframes unfold {from{opacity:.5;transform:translateY(10px);clip-path:inset(0 0 100%)}to{clip-path:inset(0)}}
@@ -27,15 +41,19 @@
 @keyframes flash {0%,100%{opacity:0}30%{opacity:1}}
 @keyframes rise {from{transform:scaleX(0)}}
 @keyframes blink {50%,100%{opacity:0}}
-@keyframes launch {to{opacity:0;transform:scale(1.45)}}
+@keyframes launch {
+  0% {transform:translate(0,0) scale(1)}
+  58% {opacity:.96}
+  100% {opacity:0;transform:translate(var(--zoom-x),var(--zoom-y)) scale(var(--zoom-size))}
+}
 @keyframes zoom {from{opacity:0;transform:scale(.15)}32%{opacity:.74}to{opacity:0;transform:scale(1.4)}}
 @keyframes pop {45%{transform:scale(1.045)}}
 @keyframes glimmer {from{opacity:.12}to{opacity:.9}}
 @keyframes ripple {from{opacity:.12;transform:translateX(-4px)}to{opacity:.55;transform:translateX(5px)}}
 @keyframes quick-fade {from{opacity:.38}to{opacity:1}}
 
-[data-motion=boot] .topbar {--dy:-8px;animation:settle 180ms var(--settle) 600ms backwards}
-[data-motion=boot] .hero {animation:reveal 220ms var(--settle) 630ms backwards}
+[data-motion=boot] .topbar {--dy:-8px;animation:settle 180ms var(--settle) backwards}
+[data-motion=boot] .hero {animation:reveal 220ms var(--settle) backwards}
 :is([data-motion=home],[data-motion=boot]) :is(.stat-grid>div,.course-card),
 [data-motion=library] :is(.problem-row,.topic-card),
 :is([data-motion=skills],[data-motion=assignments]) :is(.assignment-card,.skill-item,.skill-satellite-grid>*) {
@@ -50,8 +68,11 @@
 }
 [data-motion=mistakes] .page-head::after {background:linear-gradient(90deg,#ffb560,#fd8083)}
 :is([data-motion=learn],[data-motion=hub]) #content {animation:unfold 240ms var(--settle)}
-[data-motion=launch] #content {--dx:12px;--dy:0px;animation:settle 240ms var(--settle)}
-.planet-launch {border-radius:50%;box-shadow:0 0 18px var(--launch-color);animation:launch 140ms ease-out forwards}
+[data-motion=launch] #content {animation:reveal 200ms var(--settle) 90ms backwards}
+[data-theme=arcade] #app[data-route=learn] .page-head .eyebrow {color:var(--course)}
+[data-theme=arcade] #app[data-route=learn] .topic-grid {border-color:var(--course)}
+[data-motion=launch] .page-head::after {content:""!important}
+.planet-launch {border-radius:50%;box-shadow:0 0 18px var(--launch-color);animation:launch 290ms cubic-bezier(.45,0,.46,1) forwards}
 :is([data-motion=bookmarks],[data-motion=reference]) #content {--dy:12px;animation:settle 180ms var(--settle)}
 :is([data-motion=bookmarks],[data-motion=reference]) .page-head h1::after {
   content:"_";color:var(--accent);animation:blink 600ms steps(1) 2 forwards;pointer-events:none;
@@ -115,6 +136,24 @@ html[data-fx=minimal] #app[data-motion=fade] #content,html[data-fx=minimal] #app
 html[data-paused] #app,html[data-paused] #app *,html[data-paused] #app::before,html[data-paused] #app::after,
 html[data-paused] #app *::before,html[data-paused] #app *::after {animation-play-state:paused!important}
 @media(prefers-reduced-motion:reduce){
-  .os-boot,.sector-warp,.planet-launch,.sky-glints {display:none}
+  .sector-warp,.planet-launch,.sky-glints {display:none}
   #app *::before,#app *::after {animation:none!important;transition:none!important}
 }
+
+
+/* Travel within the Orbitarium. The controls stay in place during sector changes. */
+@keyframes sector-shift {
+  from {transform:translateX(var(--drift)) scale(.975);opacity:.24}
+  to {transform:none;opacity:1}
+}
+@keyframes descent {
+  from {transform:translate(var(--from-x,0px),var(--from-y,0px)) scale(var(--from-size,.28));opacity:.5;clip-path:circle(45%)}
+  to {transform:none;opacity:1;clip-path:circle(75%)}
+}
+@keyframes approach {from {transform:scale(1.36)}to {transform:none}}
+@media(prefers-reduced-motion:no-preference) {
+  [data-fx=full] #orbit-results .sector-arrival {animation:sector-shift 260ms var(--settle)}
+  [data-fx=full] #orbit-dialog.planet-landing {animation:descent 295ms var(--settle)}
+  [data-fx=full] #orbit-dialog.planet-landing .surface {animation:approach 295ms var(--settle)}
+}
+html[data-fx=minimal] #app .quiet-arrival {animation:quick-fade 120ms linear!important}

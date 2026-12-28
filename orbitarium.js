@@ -255,7 +255,7 @@ window.Orbitarium = (() => {
     const stations=fleet.slice(page*cap,(page+1)*cap);
     const signals=lectures.map((l,i)=>({l,i})).filter(({l})=>l.sector===page);
     const ps = all.slice(page * 24, (page + 1) * 24);
-    el.innerHTML = `<div class="orbit-sector"><button onclick="Orbitarium.page(-1)" ${page === 0 ? "disabled" : ""}>← Sector</button><span>SECTOR ${page + 1} / ${sectors} · ${ps.length}/24 planets · ${stations.length}/${cap} satellites · ${signals.length}/${C.sectorLimits.lectures} lectures</span><button onclick="Orbitarium.page(1)" ${page+1>=sectors ? "disabled" : ""}>Sector →</button></div>${mode === "solar" ? '<div class="orbit-space"><canvas id="orbit-canvas" width="1000" height="620" aria-label="Animated solar system. Use the lecture log and planet buttons below to explore."></canvas><div class="space-caption">' + e(catalogue[centerType()][0].toUpperCase()) + "</div></div>" : ""}${!ps.length && (query || timingFilter !== "all") ? '<div class="orbit-empty"><strong>NO WORLDS FOUND</strong><p>Try another assignment, course name or timing filter.</p></div>' : !ps.length && !stations.length && !signals.length ? '<div class="orbit-empty"><strong>UNCHARTED SPACE</strong><p>Finish something, then forge your first planet.<br>No sample achievements are counted as yours.</p><button onclick="Orbitarium.addForm()">＋ Log a completed assignment</button></div>' : ""}<button class="core-link" type="button" onclick="Orbitarium.inspectCenter()">✦ Explore ${e(catalogue[centerType()][0])} →</button>${lectureLog(signals)}<div class="planet-grid ${mode === "solar" ? "compact" : ""}">${ps.map((p, i) => `<button style="--sector:${window.Arcade?.color(p.topic)||'inherit'}" class="planet-card ${p.isLateSubmission ? "planet--late" : ""}" title="${e(timingLabel(p))}" onclick="Orbitarium.open(${page * 24 + i})">${C.sprite(p)}<span><b>${e(C.world(p).name)}</b><small>${e(p.title)}</small><em>${e(C.themes[p.theme].name)} / ${e(p.topic)}</em><small class="moon-label">${e(timingLabel(p))}</small></span></button>`).join("")}</div>${window.SkillStudio?.satellites(stations)||""}`;
+    el.innerHTML = `<div class="orbit-sector"><button onclick="Orbitarium.page(-1)" ${page === 0 ? "disabled" : ""}>← Sector</button><span>SECTOR ${page + 1} / ${sectors} · ${ps.length}/24 planets · ${stations.length}/${cap} satellites · ${signals.length}/${C.sectorLimits.lectures} lectures</span><button onclick="Orbitarium.page(1)" ${page+1>=sectors ? "disabled" : ""}>Sector →</button></div>${mode === "solar" ? '<div class="orbit-space"><canvas id="orbit-canvas" width="1000" height="620" aria-label="Animated solar system. Use the lecture log and planet buttons below to explore."></canvas><div class="space-caption">' + e(catalogue[centerType()][0].toUpperCase()) + "</div></div>" : ""}${!ps.length && (query || timingFilter !== "all") ? '<div class="orbit-empty"><strong>NO WORLDS FOUND</strong><p>Try another assignment, course name or timing filter.</p></div>' : !ps.length && !stations.length && !signals.length ? '<div class="orbit-empty"><strong>UNCHARTED SPACE</strong><p>Finish something, then forge your first planet.<br>No sample achievements are counted as yours.</p><button onclick="Orbitarium.addForm()">＋ Log a completed assignment</button></div>' : ""}<button class="core-link" type="button" onclick="Orbitarium.inspectCenter()">✦ Explore ${e(catalogue[centerType()][0])} →</button>${lectureLog(signals)}<div class="planet-grid ${mode === "solar" ? "compact" : ""}">${ps.map((p, i) => `<button style="--sector:${window.Arcade?.color(p.topic)||'inherit'}" class="planet-card ${p.isLateSubmission ? "planet--late" : ""}" title="${e(timingLabel(p))}" onclick="Orbitarium.open(${page * 24 + i},this)">${C.sprite(p)}<span><b>${e(C.world(p).name)}</b><small>${e(p.title)}</small><em>${e(C.themes[p.theme].name)} / ${e(p.topic)}</em><small class="moon-label">${e(timingLabel(p))}</small></span></button>`).join("")}</div>${window.SkillStudio?.satellites(stations)||""}`;
     window.OrbitMotion?.portraits(el);
     window.OrbitCompanions?.cards();
     if (mode === "solar") animate(ps,signals,stations);
@@ -406,7 +406,10 @@ window.Orbitarium = (() => {
       }
       moonPositions.forEach(pos=>candidate(pos,15,pos.name+" · "+ps[pos.i].title,()=>openMoon(page*24+pos.i,pos.j)));
       signalPositions.forEach(pos=>candidate(pos,22,pos.l.title+" · "+pos.l.date,()=>lecture(pos.i)));
-      positions.forEach((pos,i)=>candidate(pos,30,worlds[i].name+" · "+ps[i].title+" — "+timingLabel(ps[i]),()=>open(page*24+i)));
+      positions.forEach((pos,i)=>candidate(pos,30,worlds[i].name+" · "+ps[i].title+" — "+timingLabel(ps[i]),()=>open(page*24+i,{
+        x:r.left+pos.x*r.width/canvas.width, y:r.top+pos.y*r.height/canvas.height,
+        width:(counts[i]?46:58)*r.width/canvas.width
+      })));
       satellitePositions.forEach(pos=>candidate(pos,25,pos.title,()=>SkillStudio.openSatellite(pos.id)));
       candidate({x:500,y:310},60,catalogue[type][0],inspectCenter);
       return best;
@@ -563,7 +566,9 @@ window.Orbitarium = (() => {
     survey({kind:"station",index,name:b.name},"Research satellite · Skill unlocked",b.bio,
       `<h3>${e(item.title)}</h3><p>Completed ${e(new Date(completed).toLocaleDateString())}</p><button onclick="go('skills')">Skills & Certifications →</button>`);
   }
-  function open(i) {
+  function open(i, source) {
+    const rect = source?.querySelector?.("canvas,svg,img")?.getBoundingClientRect();
+    const point = rect ? {x:rect.left+rect.width/2,y:rect.top+rect.height/2,width:rect.width} : source;
     const p = list()[i];
     if (!p) return;
     const w = C.world(p);
@@ -572,6 +577,7 @@ window.Orbitarium = (() => {
       `<div class="planet-profile ${p.isLateSubmission ? "planet--late" : ""}"><div class="surface"><img src="${w.src}" alt="${e(w.alt)}" style="filter:hue-rotate(${w.hue}deg);transform:scaleX(${w.flip?-1:1})"></div><div class="survey-line"><span>${e(w.realm)} · ${e(C.themes[p.theme].name)} / Surface survey</span><button type="button" class="scene-fx">FX</button></div></div>${moonLinks(p,i)}<section class="world-story">${w.bio.split("\n\n").map(text=>`<p>${e(text)}</p>`).join("")}</section><h3>${e(p.title)}</h3><p>${e(p.topic)}</p><p>Completed: ${e(p.completedAt?.slice(0, 10) || "Date not recorded")}<br>Due: ${e(dueLabel(p.dueAt))}<br>Source: ${e(p.source)}</p><p class="moon-label">${e(timingLabel(p))}</p><button onclick="Orbitarium.editDates(${data.assignments.findIndex(a => a.key === p.key)})">Edit due / submission dates</button><p>${e(p.notes)}</p><label>Change world theme<select id="planet-theme">${options()}</select></label><small>${cycleNote}</small><button id="save-theme">Save theme</button>`,
     );
     window.OrbitMotion?.viewer(document.getElementById("orbit-dialog"),w);
+    window.StudioMotion?.land(point);
     document.getElementById("planet-theme").value = p.theme;
     document.getElementById("save-theme").onclick = () => {
       try {
@@ -1096,9 +1102,11 @@ window.Orbitarium = (() => {
       results();
     },
     page: (d) => {
+      const prior = page;
       page = Math.max(0, page + d);
       savePreferences();
       results();
+      window.StudioMotion?.sector(page-prior);
     },
     mode: () => {
       mode = mode === "solar" ? "grid" : "solar";

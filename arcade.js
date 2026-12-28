@@ -137,7 +137,7 @@ window.Arcade=(()=>{
     apply(state);
     previousGoal??=window.StudyConsistency?.snapshot?.().currentStreak;
     app.dataset.route=page;
-    app.dataset.focus=String(["practice","builder","mistakes","summary"].includes(page));
+    app.dataset.focus=String(["practice","summary"].includes(page));
     const subject=page==="practice"?p?.subject:page==="hub"?hubs.find(h=>h.id===state.route.id)?.course:state.filters.course;
     app.style.setProperty("--course",color(subject));
     const select=$("#theme");
