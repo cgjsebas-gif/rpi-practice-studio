@@ -27,6 +27,7 @@ window.StudioMotion = (() => {
     counters = [];
   }
   function before() {
+    resetVisit();
     gate?.remove();
     gate = null;
     origin = find(".nav-item.active")?.getBoundingClientRect();
@@ -81,25 +82,91 @@ window.StudioMotion = (() => {
       el.classList.add(mode() === "full" ? "sector-arrival" : "quiet-arrival");
     }
   }
-  function land(source) {
-    const surface = find("#orbit-dialog .planet-profile .surface");
-    if (!surface || mode() === "off" || document.hidden) return;
-    if (mode() === "minimal") {
-      surface.classList.add("quiet-arrival");
-      return;
+  // Each silhouette approaches at a different angle and speed. Only the
+  // illustration turns substantially, keeping titles and notes legible.
+  const flights = {
+    planet:   {ms:295, tilt:0,   art:"scale(1.36)"},
+    moon:     {ms:245, tilt:-3,  art:"rotate(-18deg) scale(.76)"},
+    station:  {ms:260, tilt:2,   art:"translateY(12%) rotate(12deg) scale(.8)"},
+    center:   {ms:290, tilt:0,   art:"rotate(-24deg) scale(1.45)"},
+    comet:    {ms:220, tilt:-5,  art:"translate(-55%,-30%) scale(.52)"},
+    star:     {ms:235, tilt:0,   art:"rotate(45deg) scale(.3)"},
+    asteroid: {ms:265, tilt:4,   art:"rotate(65deg) scale(.7)"},
+    pulsar:   {ms:240, tilt:-2,  art:"rotate(-90deg) scale(.55)"}
+  };
+  let visit;
+  function resetVisit() {
+    if (!visit) return;
+    const {dialog,events,animations} = visit;
+    visit = null;
+    events.abort();
+    for (const a of animations) a.cancel();
+    delete dialog.dataset.flight;
+    delete dialog.dataset.returning;
+  }
+  function fly(v, exiting) {
+    const {dialog,kind,locate} = v;
+    const fx = mode();
+    if (fx === "off" || document.hidden || !dialog.animate) return;
+    const full = fx === "full";
+    const {ms,tilt,art} = flights[kind];
+    // Sample an interrupted approach before restoring the untransformed box.
+    const current = getComputedStyle(dialog);
+    const rest = {opacity:current.opacity};
+    if (full) rest.transform = current.transform;
+    const picture = dialog.querySelector(".surface,.signal-badge");
+    const pose = picture && getComputedStyle(picture).transform;
+    for (const anim of v.animations) anim.cancel();
+    const timing = {
+      duration:full ? (exiting ? ms-40 : ms) : 120,
+      easing:full ? (exiting ? "cubic-bezier(.52,0,.8,.48)" : "cubic-bezier(.22,1,.36,1)") : "linear",
+      fill:exiting ? "forwards" : "none"
+    };
+    const away = {opacity:0};
+    if (full) {
+      const box = dialog.getBoundingClientRect();
+      const point = locate();
+      const visible = point && point.x>=0 && point.x<=innerWidth && point.y>=0 && point.y<=innerHeight;
+      const x = visible ? point.x-box.left-box.width/2 : 0;
+      const y = visible ? point.y-box.top-box.height/2 : 0;
+      const scale = visible ? Math.max(.035,Math.min(.42,point.width/box.width)) : .34;
+      away.transform = "translate("+x+"px,"+y+"px) rotate("+tilt+"deg) scale("+scale+")";
     }
-    const dialog = surface.closest("dialog");
-    const target = dialog.getBoundingClientRect();
-    if (source) {
-      dialog.style.setProperty("--from-x",source.x-target.left-target.width/2+"px");
-      dialog.style.setProperty("--from-y",source.y-target.top-target.height/2+"px");
-      dialog.style.setProperty("--from-size",Math.max(.04,source.width/target.width));
+    const travel = dialog.animate(exiting ? [rest,away] : [away,rest],timing);
+    v.animations = [travel];
+    if (full && picture) {
+      v.animations.push(picture.animate({transform:exiting ? [pose,art] : [art,pose]},timing));
     }
-    dialog.classList.add("planet-landing");
-    dialog.addEventListener("close",() => {
-      dialog.classList.remove("planet-landing");
-      for (const key of ["--from-x","--from-y","--from-size"]) dialog.style.removeProperty(key);
-    },{once:true});
+    return travel;
+  }
+  function finishVisit(v) {
+    if (v !== visit) return;
+    resetVisit();
+    if (v.dialog.open) v.dialog.close();
+  }
+  function land(kind,locate) {
+    const dialog = find("#orbit-dialog");
+    if (!dialog?.open) return;
+    resetVisit();
+    const v = visit = {dialog,kind,locate,events:new AbortController(),animations:[]};
+    dialog.dataset.flight = kind;
+    function leave(event) {
+      event.preventDefault();
+      if (dialog.dataset.returning) return;
+      dialog.dataset.returning = "true";
+      const travel = fly(v,true);
+      if (travel) travel.finished.then(()=>finishVisit(v),()=>finishVisit(v));
+      else finishVisit(v);
+    }
+    const options = {signal:v.events.signal};
+    dialog.addEventListener("cancel",leave,options);
+    dialog.querySelector(".dialog-top button").onclick = leave;
+    dialog.addEventListener("close",()=>{if (!dialog.open && v===visit) resetVisit()},options);
+    window.addEventListener("studio:theme",()=>{
+      if (dialog.dataset.returning) finishVisit(v);
+      else for (const anim of v.animations) anim.cancel();
+    },options);
+    fly(v,false);
   }
   function countUp() {
     counters = all(".stat-grid > div > b").filter(el => /^\d+$/.test(el.textContent))
@@ -199,9 +266,12 @@ window.StudioMotion = (() => {
   window.addEventListener("pagehide",cancel);
   function visibility() {
     root.toggleAttribute("data-paused",document.hidden);
-    if (document.hidden) cancel();
+    if (document.hidden) {
+      cancel();
+      if (visit?.dialog.dataset.returning) finishVisit(visit);
+    }
   }
   document.addEventListener("visibilitychange",visibility);
   visibility();
-  return {before,mount,selection,sector,land};
+  return {before,mount,selection,sector,land,resetVisit};
 })();

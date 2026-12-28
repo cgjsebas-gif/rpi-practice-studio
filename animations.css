@@ -146,14 +146,13 @@ html[data-paused] #app *::before,html[data-paused] #app *::after {animation-play
   from {transform:translateX(var(--drift)) scale(.975);opacity:.24}
   to {transform:none;opacity:1}
 }
-@keyframes descent {
-  from {transform:translate(var(--from-x,0px),var(--from-y,0px)) scale(var(--from-size,.28));opacity:.5;clip-path:circle(45%)}
-  to {transform:none;opacity:1;clip-path:circle(75%)}
-}
-@keyframes approach {from {transform:scale(1.36)}to {transform:none}}
 @media(prefers-reduced-motion:no-preference) {
   [data-fx=full] #orbit-results .sector-arrival {animation:sector-shift 260ms var(--settle)}
-  [data-fx=full] #orbit-dialog.planet-landing {animation:descent 295ms var(--settle)}
-  [data-fx=full] #orbit-dialog.planet-landing .surface {animation:approach 295ms var(--settle)}
 }
+#orbit-dialog .signal-badge {display:block;width:120px;height:72px;margin:0 auto;image-rendering:pixelated}
+#orbit-dialog[data-returning] {pointer-events:none}
+#orbit-dialog[data-returning]::backdrop {animation:depart-sky 180ms ease-out forwards}
+@keyframes depart-sky {to{opacity:0}}
+html[data-fx=minimal] #orbit-dialog[data-returning]::backdrop {animation-duration:120ms}
+html[data-fx=off] #orbit-dialog::backdrop {animation:none}
 html[data-fx=minimal] #app .quiet-arrival {animation:quick-fade 120ms linear!important}

@@ -435,7 +435,7 @@ window.SkillStudio = (() => {
           .map((x) => {
             const i = x.skillIndex,
               b = satellite(x, i);
-            return `<button type="button" class="station-card" onclick="SkillStudio.openSatellite('${x.id}')"><canvas data-station="${x.stationDesign}" width="90" height="64" aria-hidden="true"></canvas><strong>${esc(b.name)}</strong><span>${esc(x.title)}</span></button>`;
+            return `<button type="button" class="station-card" onclick="SkillStudio.openSatellite('${x.id}',this)"><canvas data-station="${x.stationDesign}" width="90" height="64" aria-hidden="true"></canvas><strong>${esc(b.name)}</strong><span>${esc(x.title)}</span></button>`;
           })
           .join("") ||
         "<p>No satellites in this sector yet.</p>"
@@ -496,10 +496,10 @@ window.SkillStudio = (() => {
       return {x,y,id:item.id,title:satellite(item,item.skillIndex).name+" · "+item.title};
     });
   }
-  function openSatellite(id) {
+  function openSatellite(id,source) {
     const item=completed().find(x=>x.id===id), entry=read().entries[id];
     if(!item||!entry?.done)return;
-    window.Orbitarium.showStation(item,item.stationDesign,satellite(item,item.skillIndex),entry.completed);
+    window.Orbitarium.showStation(item,item.stationDesign,satellite(item,item.skillIndex),entry.completed,source);
   }
   return {
     view,
