@@ -433,9 +433,9 @@ window.SkillStudio = (() => {
       return `<section class="skill-satellites"><h2>Research satellites · ${done.length}</h2><p>Completed skills launch research stations. <button onclick="go('skills')">Open Skills & Certifications</button></p><div class="skill-satellite-grid">${
         done
           .map((x) => {
-            const i = items.indexOf(x),
+            const i = x.skillIndex,
               b = satellite(x, i);
-            return `<button type="button" class="station-card" onclick="SkillStudio.openSatellite('${x.id}')"><canvas data-station="${i}" width="90" height="64" aria-hidden="true"></canvas><strong>${esc(b.name)}</strong><span>${esc(x.title)}</span></button>`;
+            return `<button type="button" class="station-card" onclick="SkillStudio.openSatellite('${x.id}')"><canvas data-station="${x.stationDesign}" width="90" height="64" aria-hidden="true"></canvas><strong>${esc(b.name)}</strong><span>${esc(x.title)}</span></button>`;
           })
           .join("") ||
         "<p>No satellites in this sector yet.</p>"
@@ -477,7 +477,11 @@ window.SkillStudio = (() => {
   function completed() {
     try {
       const s = read();
-      return items.filter(x=>s.entries[x.id]?.done).sort((a,b)=>Date.parse(s.entries[a.id].completed)-Date.parse(s.entries[b.id].completed));
+      // Five palettes, three panel heights and two offsets repeat together at 30.
+      // Rank before slicing into sectors. Keep the skill ID and research bio stable.
+      return items.filter(x=>s.entries[x.id]?.done)
+        .sort((a,b)=>Date.parse(s.entries[a.id].completed)-Date.parse(s.entries[b.id].completed))
+        .map((item,rank)=>({...item,stationDesign:rank%30,skillIndex:items.indexOf(item)}));
     } catch {
       return [];
     }
@@ -487,16 +491,15 @@ window.SkillStudio = (() => {
       const angle = (i * Math.PI * 2) / all.length + t * 0.4,
         x = 500 + Math.cos(angle) * 455,
         y = 310 + Math.sin(angle) * 270;
-      const index=items.indexOf(item);
+      const index=item.stationDesign;
       OrbitCompanions.sprite(ctx,{kind:"station",index},x,y,t*11);
-      return {x,y,id:item.id,title:satellite(item,index).name+" · "+item.title};
+      return {x,y,id:item.id,title:satellite(item,item.skillIndex).name+" · "+item.title};
     });
   }
   function openSatellite(id) {
-    const item=items.find(x=>x.id===id), entry=read().entries[id];
+    const item=completed().find(x=>x.id===id), entry=read().entries[id];
     if(!item||!entry?.done)return;
-    const index=items.indexOf(item);
-    window.Orbitarium.showStation(item,index,satellite(item,index),entry.completed);
+    window.Orbitarium.showStation(item,item.stationDesign,satellite(item,item.skillIndex),entry.completed);
   }
   return {
     view,

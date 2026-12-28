@@ -386,6 +386,29 @@
     }
     return [...map.values()];
   }
+  const centerTypes=["blackhole","binary","quasar","pulsar","sun","nebula","red","rift"];
+  function centerOrders(raw,legacy){
+    const orders={};
+    for(const [key,row] of Object.entries(raw||{})){
+      if(!/^(0|[1-9]\d{0,5})$/.test(key)||!Array.isArray(row))continue;
+      if(row.length===centerTypes.length&&centerTypes.every(type=>row.includes(type)))orders[key]=row.slice();
+    }
+    // A former global selection now anchors the first sector only.
+    if(!orders[0]&&centerTypes.includes(legacy))swapCenter(orders,0,legacy);
+    return orders;
+  }
+  function centerAt(orders,page){
+    const n=centerTypes.length;
+    return (orders[Math.floor(page/n)]||centerTypes)[page%n];
+  }
+  function swapCenter(orders,page,type){
+    const n=centerTypes.length,group=Math.floor(page/n),i=page%n;
+    if(type==="auto"){delete orders[group];return}
+    if(!centerTypes.includes(type))return;
+    const order=(orders[group]||centerTypes).slice(),j=order.indexOf(type);
+    [order[i],order[j]]=[order[j],order[i]];
+    orders[group]=order;
+  }
   function preferences(v={}){
     v=v||{};
     const now=new Date();
@@ -403,6 +426,7 @@
     };
   }
   root.OrbitCore = {
+    centerTypes,centerOrders,centerAt,swapCenter,
     preferences, lectureRecords, sectorLimits, lectureSlot,
     themes,distribute,chooseDesign,cycleSize,
     themeFor,

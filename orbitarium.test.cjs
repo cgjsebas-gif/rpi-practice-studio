@@ -81,3 +81,16 @@ test('Design cycles span sectors and keep identities, timing, variants and saved
     assert.equal(new Set(group.map(p=>C.world(p).src)).size,group.length);
   }
 });
+test('Center swaps are isolated to eight sectors, validated and reversible',()=>{
+  const orders=C.centerOrders({1:['bad']},'rift');
+  assert.equal(C.centerAt(orders,0),'rift');
+  assert.equal(C.centerAt(orders,8),'blackhole');
+  C.swapCenter(orders,10,'sun');
+  const load=C.centerOrders(JSON.parse(JSON.stringify(orders)));
+  assert.equal(C.centerAt(load,10),'sun');
+  for(const start of [0,8,16])
+    assert.equal(new Set(Array.from({length:8},(_,i)=>C.centerAt(load,start+i))).size,8);
+  C.swapCenter(load,10,'auto');
+  assert.equal(C.centerAt(load,10),'quasar');
+  assert.equal(C.centerAt(load,0),'rift');
+});

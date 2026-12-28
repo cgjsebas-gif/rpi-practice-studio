@@ -60,16 +60,7 @@ window.StudioBackup = (() => {
       excludedCalendar: Array.isArray(raw.excludedCalendar)
         ? raw.excludedCalendar
         : [],
-      center: [
-        "auto",
-        "blackhole",
-        "binary",
-        "nebula",
-        "pulsar",
-        "sun","red","quasar","rift",
-      ].includes(raw.center)
-        ? raw.center
-        : "auto",
+      centerOrders: OrbitCore.centerOrders(raw.centerOrders,raw.center),
       config: {
         clientId: String(raw.config?.clientId || ""),
         calendar: String(raw.config?.calendar || "primary"),

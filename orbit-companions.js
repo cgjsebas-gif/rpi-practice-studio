@@ -9,8 +9,8 @@ window.OrbitCompanions = (() => {
     ["Pearl","Metal","Iron dust floats just above the ground in the magnetic valleys. When a solar gust arrives, the dust settles into tiny towers that ring like bells until the wind dies.","#182139 #394965 #7888a7 #bdd2e7 #fffdee"]
   ];
   const names=["Aster","Kiri","Senna","Mira","Velis","Orin","Lyra","Eos","Elara","Io","Vela","Nysa","Tavi","Oriel","Fenn","Rune"];
-  function moon(p,j){
-    const root=OrbitCore.hash(p.key), seed=OrbitCore.hash(p.key+"/"+j), index=(root+j)%types.length;
+  function moon(p,j,offset=0){
+    const seed=OrbitCore.hash(p.key+"/"+j), index=(offset+j)%types.length;
     const [suffix,terrain,bio]=types[index];
     return {kind:"moon",index,seed,name:names[seed%names.length]+" "+suffix,terrain,bio};
   }
