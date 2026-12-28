@@ -8,47 +8,52 @@
     addition:"OpenStax Organic Chemistry · https://openstax.org/books/organic-chemistry/pages/19-additional-problems",
     condensation:"OpenStax Organic Chemistry · https://openstax.org/books/organic-chemistry/pages/23-additional-problems"
   };
-  const counts={},pi=Math.PI;
-  function add(key,title,prompt,hint,reason,trap,task){
-    const hub=hubs.find(h=>h.id==="calculus-2-"+key||h.id==="organic-chemistry-2-"+key);
-    const n=counts[key]=(counts[key]||0)+1;
-    const calc=hub.course==="Calculus II",courseCode=calc?"MATH 1020":"CHEM 2260";
-    const id=hub.id+"-campus-"+String(n).padStart(2,"0");
-    const sourceTag=courseCode+" · Original practice · University set";
-    const ref=calc?(["vectors","partials"].includes(key)?"multi":"calc"):
-      key==="carbonyl"?"addition":["conjugate","enolate"].includes(key)?"condensation":"org";
-    const steps=reason.split("|"),solution=steps.map((s,i)=>i+1+". "+s).join("\n")+"\nTrap check — "+trap;
-    const challenge=task.path||task.products?.length>1||n>=8;
-    if(task.checkpoints)task.checkpoints.forEach((s,i)=>s.id=id+"-"+i);
-    bank.push({id,subject:hub.course,course:hub.course,courseCode,unit:hub.unit,scope:hub.id,hub:hub.id,
-      topic:hub.title,subtopic:hub.title,tool:calc?"math":"chemistry",title,prompt,hint,
-      clarify:hub.overview,setup:hint,calculate:calc?"Check the domain, signs and any endpoint terms.":"Trace the carbon skeleton and check charge and selectivity.",
-      objective:title,steps,solution,explanation:solution,commonTrap:trap,rubric:[title,hub.overview],
-      sourceTag,sourceGroup:sourceTag,source:"Original exercise. Curriculum reference — "+sources[ref],
-      keywords:courseCode+" "+hub.title+" "+title,units:"",diagram:"",answer:[],
-      difficulty:challenge?"Challenge":n<=2?"Foundational":"Exam-Level",minutes:task.path?14:challenge?9:n<=2?4:6,...task});
-  }
-  function choice(h,t,p,list,hint,why,trap){
-    const answers=list.split("|"),right=answers.shift();
-    const pos=(t.length+3*(counts[h]||0))%4;
-    answers.splice(pos,0,right);
-    const answer="ABCD"[pos];
-    add(h,t,p,hint,why+"|"+answer+". "+right,trap,{kind:"choice",type:"Concepts and analysis",answer:[answer],
-      options:answers.map((x,i)=>({value:"ABCD"[i],label:"ABCD"[i]+". "+x}))});
-  }
-  function math(h,t,p,key,hint,why,trap,domain){
-    add(h,t,p,hint,why,trap,{kind:"expression",type:"Exact answer",mathKey:key,domain,indefinite:p.includes("+ C")});
-  }
-  function pair(h,t,p,hint,a,x,r,b,y,s,trap){
-    function step(ask,v,reason){
-      const core={ask,reason,tool:"math"};
-      if(Array.isArray(v))return {...core,format:"tuple",expected:v,guide:"Enter "+v.length+" values separated by commas in order."};
-      if(typeof v==="object")return {...core,...v};
-      if(["absolute","conditional","divergent"].includes(v))return {...core,format:"classification",expected:v,guide:"Enter absolute, conditional or divergent."};
-      return {...core,mathKey:String(v)};
+  function createBank(series){
+    const counts={};
+    function add(key,title,prompt,hint,reason,trap,task){
+      const hub=hubs.find(h=>h.id==="calculus-2-"+key||h.id==="organic-chemistry-2-"+key);
+      const n=counts[key]=(counts[key]||0)+1;
+      const calc=hub.course==="Calculus II",courseCode=calc?"MATH 1020":"CHEM 2260";
+      const id=hub.id+"-"+series+"-"+String(n).padStart(2,"0");
+      const sourceTag=courseCode+" · Original practice · "+(series==="campus"?"University set":"Practice round 2");
+      const ref=calc?(["vectors","partials"].includes(key)?"multi":"calc"):
+        key==="carbonyl"?"addition":["conjugate","enolate"].includes(key)?"condensation":"org";
+      const steps=reason.split("|"),solution=steps.map((s,i)=>i+1+". "+s).join("\n")+"\nTrap check — "+trap;
+      const challenge=task.path||task.products?.length>1||n>=(series==="campus"?8:14);
+      if(task.checkpoints)task.checkpoints.forEach((s,i)=>s.id=id+"-"+i);
+      bank.push({id,subject:hub.course,course:hub.course,courseCode,unit:hub.unit,scope:hub.id,hub:hub.id,
+        topic:hub.title,subtopic:hub.title,tool:calc?"math":"chemistry",title,prompt,hint,
+        clarify:hub.overview,setup:hint,calculate:calc?"Check the domain, signs and any endpoint terms.":"Trace the carbon skeleton and check charge and selectivity.",
+        objective:title,steps,solution,explanation:solution,commonTrap:trap,rubric:[title,hub.overview],
+        sourceTag,sourceGroup:sourceTag,source:"Original exercise. Curriculum reference — "+sources[ref],
+        keywords:courseCode+" "+hub.title+" "+title,units:"",diagram:"",answer:[],
+        difficulty:challenge?"Challenge":n<=2?"Foundational":"Exam-Level",minutes:task.path?14:challenge?9:n<=2?4:6,...task});
     }
-    add(h,t,p,hint,r+"|"+s,trap,{kind:"calculusSteps",type:"Multi-step calculus",checkpoints:[step(a,x,r),step(b,y,s)]});
+    function choice(h,t,p,list,hint,why,trap){
+      const answers=list.split("|"),right=answers.shift();
+      const pos=(t.length+3*(counts[h]||0))%4;
+      answers.splice(pos,0,right);
+      const answer="ABCD"[pos];
+      add(h,t,p,hint,why+"|"+answer+". "+right,trap,{kind:"choice",type:"Concepts and analysis",answer:[answer],
+        options:answers.map((x,i)=>({value:"ABCD"[i],label:"ABCD"[i]+". "+x}))});
+    }
+    function math(h,t,p,key,hint,why,trap,domain){
+      add(h,t,p,hint,why,trap,{kind:"expression",type:"Exact answer",mathKey:key,domain,indefinite:p.includes("+ C")});
+    }
+    function pair(h,t,p,hint,a,x,r,b,y,s,trap){
+      function step(ask,v,reason){
+        const core={ask,reason,tool:"math"};
+        if(Array.isArray(v))return {...core,format:"tuple",expected:v,guide:"Enter "+v.length+" values separated by commas in order."};
+        if(typeof v==="object")return {...core,...v};
+        if(["absolute","conditional","divergent"].includes(v))return {...core,format:"classification",expected:v,guide:"Enter absolute, conditional or divergent."};
+        return {...core,mathKey:String(v)};
+      }
+      add(h,t,p,hint,r+"|"+s,trap,{kind:"calculusSteps",type:"Multi-step calculus",checkpoints:[step(a,x,r),step(b,y,s)]});
+    }
+    return {add,choice,math,pair};
   }
+  window.StudioExerciseBank=createBank;
+  const {add,choice,math,pair}=createBank("campus"),pi=Math.PI;
   // A raw template keeps the TeX identical to the source. Fields use a vertical bar separator.
   let hub;
   const m=([s])=>math(hub,...s.split("~"));
