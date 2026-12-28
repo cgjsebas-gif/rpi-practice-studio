@@ -372,7 +372,7 @@ window.Orbitarium = (() => {
       });
       satellitePositions = window.SkillStudio?.drawSatellites(ctx,t,skillFleet) || [];
       for(const m of moonPositions)OrbitCompanions.sprite(ctx,m,m.x,m.y,t*11);
-      signalPositions=signals.map(({l,i})=>({...drawSignal(ctx,l,t),l,i}));
+      signalPositions=signals.map(({l,i})=>({...drawSignal(ctx,l,i,t),l,i}));
       // Reserve room for nearby worlds, moons, lecture markers and the core.
       const labels=[];
       ctx.font="600 13px system-ui";
@@ -474,7 +474,8 @@ window.Orbitarium = (() => {
     }catch(err){document.getElementById("date-error").textContent=err.message;}};
   }
   const markers=["Comet","Star","Asteroid","Pulsar"];
-  const markerIndex=l=>C.hash(l.id)%markers.length;
+  // i is the original log position, before sector filtering or newest-first display.
+  const markerIndex=i=>i%markers.length;
   function sectorCount(fleet=window.SkillStudio?.completed()||[]){
     return lectures.reduce((n,l)=>Math.max(n,l.sector+1),Math.max(1,Math.ceil(fleet.length/C.sectorLimits.satellites),Math.ceil(data.planets.length/24)));
   }
@@ -483,12 +484,12 @@ window.Orbitarium = (() => {
   }
   function lectureLog(rows){
     if(!rows.length)return "";
-    return `<details class="lecture-log"><summary>Lecture signals · ${rows.length} in sector ${page+1}</summary><div>${rows.slice().reverse().map(({l,i})=>`<button onclick="Orbitarium.lecture(${i})"><b>${markers[markerIndex(l)]} · ${e(l.date)}</b>${e(l.title)}</button>`).join("")}</div></details>`;
+    return `<details class="lecture-log"><summary>Lecture signals · ${rows.length} in sector ${page+1}</summary><p>Lecture rewards repeat in this order — comet, star, asteroid, pulsar.</p><div>${rows.slice().reverse().map(({l,i})=>`<button onclick="Orbitarium.lecture(${i})"><b>${markers[markerIndex(i)]} · ${e(l.date)}</b>${e(l.title)}</button>`).join("")}</div></details>`;
   }
   function lecture(i){
     const l=lectures[i];
     if(!l)return;
-    modal(l.title,`<p class="signal-type">${markers[markerIndex(l)]} · Sector ${l.sector+1} · ${e(l.date)}</p>
+    modal(l.title,`<p class="signal-type">${markers[markerIndex(i)]} · Sector ${l.sector+1} · ${e(l.date)}</p>
       <h3>What I learned</h3><p class="reflection">${e(l.reflection)}</p>
       <form id="move-lecture">${sectorSelect(l.sector)}<button>Save sector</button><p role="status"></p></form>`);
     document.getElementById("move-lecture").onsubmit=ev=>{
@@ -524,8 +525,8 @@ window.Orbitarium = (() => {
       showSector(sector);
     };
   }
-  function drawSignal(ctx,l,t){
-    const seed=C.hash(l.id),kind=markerIndex(l);
+  function drawSignal(ctx,l,i,t){
+    const seed=C.hash(l.id),kind=markerIndex(i);
     const x=25+((seed%950+t*(14+seed%25))%950),y=25+(((seed>>>10)%570+t*(5+seed%9))%570);
     ctx.save();ctx.translate(Math.round(x),Math.round(y));
     const c=["#5ddaff","#ffcf5a","#dc9669","#e29aff"][kind];
