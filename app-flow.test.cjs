@@ -56,7 +56,7 @@ for (const file of [
   "organic-bank.js",
   "organic-finals.js",
   "calculus-finals.js",
-  "course-registry.js","calc2-batch1.js","calc2-batch2.js","calc2.js","orgo2-batch3.js","orgo2-batch4.js","orgo2.js","semester-lab.js","advanced-orgo.js","reaction-steps.js","stem.js",
+  "course-registry.js","calc2-batch1.js","calc2-batch2.js","calc2.js","orgo2-batch3.js","orgo2-batch4.js","orgo2.js","semester-lab.js","advanced-orgo.js","reaction-steps.js","advanced-calc.js","stem.js",
   "scope.js",
   "openchemlib.js",
   "molecules.js",
@@ -324,7 +324,7 @@ c.state.filters.source="Back exams";
 c.state.filters.query="velocity";
 assert(c.filtered().length>0 && c.filtered().every(p=>p.sourceId && p.hub==="kinematics" && p.type==="Graph interpretation"));
 c.resetLibrary();
-assert.equal(c.filtered().length,1323);
+assert.equal(c.filtered().length,1373);
 
 c.changeCourse("Organic Chemistry I",true);
 const orgHubs=vm.runInContext('hubs.filter(h=>h.course==="Organic Chemistry I")',c);
@@ -697,3 +697,50 @@ assert(!root.innerHTML.includes("✓ Matches"));
 c.finish();
 assert.equal(c.state.attempts.at(-1).correct,false);
 console.log("PASS pathway exam masking and deferred grading");
+
+c.browseEngineeringSet("MATH 1020",5);
+const calcAdvanced=[...c.filtered()];
+assert.equal(calcAdvanced.length,50);
+assert.equal(new Set(calcAdvanced.map(q=>q.hub)).size,10);
+assert.equal(new Set(calcAdvanced.map(q=>q.id)).size,50);
+function checkpointSample(s){
+ if(s.format==="interval")return s.expected[0]+"; "+s.brackets[0]+s.expected.slice(1).join(",")+s.brackets[1];
+ if(s.format==="tuple")return s.expected.join(",");
+ return s.mathKey||s.expected;
+}
+for(const q of calcAdvanced){
+ assert.equal(calcAdvanced.filter(x=>x.hub===q.hub).length,5);
+ assert(q.checkpoints.length>=2);
+ assert(!c.StudioStem.render(q.prompt+q.solution).includes("\\"),q.id);
+ const answers=q.checkpoints.map(checkpointSample);
+ for(const [i,s] of q.checkpoints.entries()){
+  assert.equal(c.CalculusCheck.check(s,answers[i])?.status,"correct",q.id+" "+answers[i]);
+  assert(c.CalculusCheck.preview(answers[i],s).html.includes("<math"),q.id);
+  assert.notEqual(c.CalculusCheck.check(s,"1031")?.status,"correct");
+ }
+ assert.equal(engine.grade(q,JSON.stringify({answers})).status,"correct");
+ assert.equal(engine.grade(q,"").status,"invalid");
+}
+console.log("PASS 50 advanced calculus problems and",calcAdvanced.flatMap(q=>q.checkpoints).length,"checkpoints");
+const independent={
+ osc:integrate(x=>exp(-2*x)*sin(3*x),0,PI),
+ inverse:integrate(x=>x**3*Math.atan(x)),
+ log:integrate(x=>x*x*log(x)**2,1,Math.E),
+ nested:integrate(x=>x*exp(x)/(1+exp(x))**2,0,log(2)),
+ root:integrate(x=>sqrt(1+x)*log(1+x),0,3),
+ triangle:integrate(x=>x*x/(x*x+9)**1.5,0,4),
+ repeat:integrate(x=>(3*x*x+4*x+5)/((x+1)**2*(x*x+1))),
+ powers:integrate(x=>sin(x)**5*cos(x)**2,0,PI/3),
+ circle:integrate(t=>16*sin(t)**2*cos(t)**2,0,PI/2),
+ rational:integrate(x=>(x+6)/((x+2)*(x*x+4)),0,2),
+ washer:PI*integrate(x=>(2-x*x)**2-(2-x)**2),
+ pump:integrate(y=>10*PI*y*y*(8-y)/4,0,4),
+ loop:integrate(t=>(1-2*cos(t))**2/2,-PI/3,PI/3),
+ overlap:integrate(t=>Math.min(2*cos(t),4*sin(t))**2/2,0,PI/2),
+ cycloid:integrate(t=>3*Math.hypot(1-cos(t),sin(t)),0,1.5*PI)
+};
+for(const [key,value] of Object.entries(independent)){
+ const q=calcAdvanced.find(q=>q.id.endsWith("-advanced-"+key)&&!q.checkpoints.at(-1).format);
+ assert.equal(c.CalculusCheck.check(q.checkpoints.at(-1),String(value)).status,"correct",key);
+}
+console.log("PASS independent numerical checks on 15 advanced integrals");

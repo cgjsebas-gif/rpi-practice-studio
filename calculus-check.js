@@ -233,7 +233,7 @@ window.CalculusCheck = (() => {
     return {ok,html:'<math display="block">'+body+'</math>'};
   }
   const rules=new Map();
-  for(const p of bank){
+  for(const p of bank.flatMap(q=>q.checkpoints||[q])){
     if(p.tool==="math" && (p.mathKey||p.format)){
       rules.set(p.id,{indefinite:!!p.indefinite,target:p.mathKey?parse(p.mathKey):null});
       continue;
@@ -279,7 +279,7 @@ window.CalculusCheck = (() => {
         return {ok:m[1].startsWith("div")&&["limit comparison","comparison","integral"].includes(m[2]),html:""};
       }
       if(!["absolute","conditional","divergent","diverges"].includes(normalized))fail();
-      return {ok:normalized===p.expected,html:"<math><mtext>"+normalized+"</mtext></math>"};
+      return {ok:(normalized==="diverges"?"divergent":normalized)===p.expected,html:"<math><mtext>"+normalized+"</mtext></math>"};
     }
     const interval=p.format==="interval";
     const match=interval?s.match(/^(.*?)\s*;\s*([[(])([^,]+),(.+)([\])])$/):null;
@@ -297,6 +297,7 @@ window.CalculusCheck = (() => {
     return {ok:values.every((v,i)=>close(v,p.expected[i]))&&(!interval||match[2]+match[5]===(p.brackets??"(]")),html:'<math display="block">'+html+'</math>'};
   }
   function check(p,raw){
+    if(p.checkpoints)return CalcSteps.grade(p,raw);
     const rule=rules.get(p.id);
     if(!rule)return null;
     let input=String(raw??"").trim();
@@ -436,5 +437,5 @@ window.CalculusCheck = (() => {
     });
     update(answer);
   }
-  return {check,help,mount,preview,enabled:p=>rules.has(p.id)};
+  return {check,help,mount,preview,enabled:p=>!!p.checkpoints||rules.has(p.id)};
 })();

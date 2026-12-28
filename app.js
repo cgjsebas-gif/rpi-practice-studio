@@ -173,6 +173,7 @@ function bootStudio() {
       state.session.responses[state.session.index]?.status === "submitted"
     )
       return;
+    if(k==="answer" && current()?.checkpoints)v=CalcSteps.write(current(),draft().answer,v);
     if(calculusExam()){
       const drafts=state.session.calcDrafts??={};
       drafts[state.current]={...draft(),[k]:v};
@@ -223,7 +224,7 @@ function bootStudio() {
       updateMissions(true);
     }
     for(const id of ids){
-      if(problem(id)?.kind==="pathway" && (mode==="Practice exam" || state.attempts.some(a=>a.id===id&&a.answer===state.drafts[id]?.answer&&a.correct))){
+      if((problem(id)?.kind==="pathway"||problem(id)?.checkpoints) && (mode==="Practice exam" || state.attempts.some(a=>a.id===id&&a.answer===state.drafts[id]?.answer&&a.correct))){
         if(state.drafts[id])state.drafts[id].answer="";
       }
     }
@@ -352,6 +353,30 @@ function bootStudio() {
   function checkAnswer(e) {
     e.preventDefault();
     if (state.session?.completed) return;
+    const active=current();
+    let stepError=null;
+    if(active.checkpoints){
+      const exam=isExam(),session=state.session;
+      if(exam&&session.responses[session.index]?.status==="submitted")return;
+      if(exam&&session.deadline<=Date.now()){finish();return}
+      const {step,value,index,answers,last}=CalcSteps.read(active,draft().answer);
+      const mark=CalculusCheck.check(step,value);
+      if(mark.status==="invalid"){
+        feedback=mark;render();return;
+      }
+      if(!exam && mark.status==="incorrect")stepError=mark;
+      else if(!last){
+        state.drafts[active.id]={...draft(),answer:JSON.stringify({index:index+1,answers})};
+        feedback=null;
+        help="";
+        if(!exam)window.Arcade?.feedback("correct");
+        persist();
+        render();
+        document.getElementById("answer")?.focus({preventScroll:true});
+        document.getElementById("calc-stage")?.scrollIntoView({block:"nearest"});
+        return;
+      }
+    }
     if (isExam()) {
       if (state.session.deadline <= Date.now()) {
         finish();
@@ -401,7 +426,7 @@ function bootStudio() {
       feedback=step.status==="incorrect"
         ? {status:"incorrect",message:"Recheck step "+(index+1)+". Use the drawing checks above, or request the worked solution."}
         : E.grade(p,d.answer);
-    }else feedback = E.grade(p, d.answer, d.units ?? p.units);
+    }else feedback = stepError || E.grade(p, d.answer, d.units ?? p.units);
     window.Arcade?.feedback(feedback.status);
     if (feedback.status === "invalid") {
       render();
@@ -619,7 +644,10 @@ function bootStudio() {
         persist();
       };
     }
-    if (r.page === "practice") window.CalculusCheck?.mount?.(current());
+    if (r.page === "practice"){
+      const p=current();
+      window.CalculusCheck?.mount?.(p.checkpoints?CalcSteps.read(p,draft().answer).step:p);
+    }
     window.Arcade?.mount(state,active,current(),courses,persist);
     window.PhysicsFinals?.mount();
     tick();
@@ -826,6 +854,7 @@ function bootStudio() {
         isExam() && s.responses[s.index]?.status === "submitted"
           ? s.responses[s.index]
           : draft(),
+      checkpoint=p.checkpoints?CalcSteps.read(p,d.answer):null,
       h = hub(p.hub),
       attempted = state.attempts.some((a) => a.id === p.id) ||
         (p.kind==="pathway" && ReactionSteps.read(p,d.answer).rows.some((row,i)=>ReactionSteps.evaluate(p.path[i],row).status!=="invalid")),
@@ -840,7 +869,7 @@ function bootStudio() {
             )
             .join("")}</div>`
         : ""
-    }<div class="answer-grid" ${["pathway", "molecule", "mechanism"].includes(p.kind) ? "hidden" : ""}><div><label for="answer">${p.calcForm ? "Final answer" : p.kind === "rubric" ? "Your explanation / recall" : "Your answer"}</label>${p.kind === "rubric" ? `<textarea id="answer" rows="4" required oninput="setDraft('answer',this.value)" placeholder="${p.calcForm?"Use exact notation. Plain text such as x^2 is fine.":"Retrieve or reason first. You will assess against a rubric."}">${esc(d.answer)}</textarea>` : `<input id="answer" type="text" ${["pathway", "molecule", "mechanism"].includes(p.kind) ? "" : "required"} value="${esc(d.answer)}" oninput="setDraft('answer',this.value)" placeholder="${p.tool==="math"&&p.options?"Choose A–D or type your result":p.kind==="expression"?"Type a math expression":p.kind === "number" ? "Number, 1/3, or 2.5e-3" : "Your response"}">`}</div>${
+    }${checkpoint?CalcSteps.panel(p,d.answer,isExam()):""}<div class="answer-grid" ${["pathway", "molecule", "mechanism"].includes(p.kind) ? "hidden" : ""}><div><label for="answer">${p.calcForm ? "Final answer" : p.kind === "rubric" ? "Your explanation / recall" : "Your answer"}</label>${p.kind === "rubric" ? `<textarea id="answer" rows="4" required oninput="setDraft('answer',this.value)" placeholder="${p.calcForm?"Use exact notation. Plain text such as x^2 is fine.":"Retrieve or reason first. You will assess against a rubric."}">${esc(d.answer)}</textarea>` : `<input id="answer" type="text" ${["pathway", "molecule", "mechanism"].includes(p.kind) ? "" : "required"} value="${esc(checkpoint?checkpoint.value:d.answer)}" ${checkpoint?'maxlength="500"':""} oninput="setDraft('answer',this.value)" placeholder="${checkpoint?(checkpoint.step.guide||"Enter a value or expression"):p.tool==="math"&&p.options?"Choose A–D or type your result":p.kind==="expression"?"Type a math expression":p.kind === "number" ? "Number, 1/3, or 2.5e-3" : "Your response"}">`}</div>${
       p.kind === "number" && units
         ? `<div><label for="answer-units">Units</label><input id="answer-units" list="unit-list" value="${esc(d.units ?? units)}" oninput="setDraft('units',this.value)"><datalist id="unit-list">${Object.keys(
             E.units,
@@ -849,7 +878,7 @@ function bootStudio() {
             .map((u) => `<option value="${u}">`)
             .join("")}</datalist></div>`
         : ""
-    }</div>${window.CalculusCheck?.help(p)||""}${p.kind === "number" ? `<p class="small muted">Tolerance: ${100 * (p.relTol ?? 0.005)}% relative or ${p.absTol ?? 1e-8} ${esc(units || "dimensionless")}, whichever is larger. Compatible units are converted.</p>` : ""}</fieldset><div class="actions"><button class="primary" type="submit" ${isExam() && s.responses[s.index]?.status === "submitted" ? "disabled" : ""}>${isExam() ? "Lock response" : p.kind === "rubric" ? "Submit for self-check" : "Check my answer"} <kbd>Enter</kbd> →</button><button type="button" onclick="previous()" ${!s || s.index === 0 ? "disabled" : ""}>Previous</button><button type="button" onclick="advance()">${s && s.index === s.ids.length - 1 ? "Finish session" : "Next question"}</button></div></form>${confidenceControls()}${feedback ? `<div class="feedback ${feedback.status}" role="status"><strong>${{ correct: "✓ Correct", incorrect: "↺ Review this", invalid: "Check your entry", self: "Self-assessment", submitted: "Response saved" }[feedback.status]}</strong><p>${esc(feedback.message)}</p>${!isExam() && p.kind!=="pathway" && !window.CalculusCheck?.enabled(p) && feedback.status !== "invalid" && lastAttempt !== null ? `<details ${p.kind === "rubric" ? "open" : ""}><summary>Self-assessment rubric</summary><ul>${p.rubric.map((t) => `<li>${esc(t)}</li>`).join("")}</ul><p class="small">Use this for open-ended work or a genuinely equivalent response. Self-assessed results are labeled in progress.</p><div class="actions"><button onclick="assess(true)">Meets the criteria</button><button onclick="assess(false)">Needs more practice</button></div></details>` : ""}</div>` : ""}<div class="question-bottom"><button onclick="toggle('crucial','${p.id}')" aria-pressed="${state.crucial.includes(p.id)}">${state.crucial.includes(p.id) ? "⚑ Crucial for review" : "⚑ Mark crucial"} <kbd>R</kbd></button><button class="text-link" ${isExam() ? "disabled" : ""} onclick="go('hub','${p.hub}')">Open learning hub →</button></div></article><aside><section class="panel help"><h2>${isExam() ? "Exam in progress" : "Help, on your terms."}</h2><p>${calculusExam() ? "Show each step. No formula sheet or hints. Responses lock until the exam ends." : isExam() ? "Worked-answer help and correctness feedback are locked until you finish. The scoped quick reference and scratchpad remain available." : "Each level stays separate. Nothing opens automatically."}</p>${[
+    }</div>${window.CalculusCheck?.help(p)||""}${p.kind === "number" ? `<p class="small muted">Tolerance: ${100 * (p.relTol ?? 0.005)}% relative or ${p.absTol ?? 1e-8} ${esc(units || "dimensionless")}, whichever is larger. Compatible units are converted.</p>` : ""}</fieldset><div class="actions"><button class="primary" type="submit" ${isExam() && s.responses[s.index]?.status === "submitted" ? "disabled" : ""}>${checkpoint&&!checkpoint.last?(isExam()?"Lock step":"Check step"):isExam() ? "Lock response" : p.kind === "rubric" ? "Submit for self-check" : "Check my answer"} <kbd>Enter</kbd> →</button><button type="button" onclick="previous()" ${!s || s.index === 0 ? "disabled" : ""}>Previous</button><button type="button" onclick="advance()">${s && s.index === s.ids.length - 1 ? "Finish session" : "Next question"}</button></div></form>${confidenceControls()}${feedback ? `<div class="feedback ${feedback.status}" role="status"><strong>${{ correct: "✓ Correct", incorrect: "↺ Review this", invalid: "Check your entry", self: "Self-assessment", submitted: "Response saved" }[feedback.status]}</strong><p>${esc(feedback.message)}</p>${!isExam() && p.kind!=="pathway" && !window.CalculusCheck?.enabled(p) && feedback.status !== "invalid" && lastAttempt !== null ? `<details ${p.kind === "rubric" ? "open" : ""}><summary>Self-assessment rubric</summary><ul>${p.rubric.map((t) => `<li>${esc(t)}</li>`).join("")}</ul><p class="small">Use this for open-ended work or a genuinely equivalent response. Self-assessed results are labeled in progress.</p><div class="actions"><button onclick="assess(true)">Meets the criteria</button><button onclick="assess(false)">Needs more practice</button></div></details>` : ""}</div>` : ""}<div class="question-bottom"><button onclick="toggle('crucial','${p.id}')" aria-pressed="${state.crucial.includes(p.id)}">${state.crucial.includes(p.id) ? "⚑ Crucial for review" : "⚑ Mark crucial"} <kbd>R</kbd></button><button class="text-link" ${isExam() ? "disabled" : ""} onclick="go('hub','${p.hub}')">Open learning hub →</button></div></article><aside><section class="panel help"><h2>${isExam() ? "Exam in progress" : "Help, on your terms."}</h2><p>${calculusExam() ? "Show each step. No formula sheet or hints. Responses lock until the exam ends." : isExam() ? "Worked-answer help and correctness feedback are locked until you finish. The scoped quick reference and scratchpad remain available." : "Each level stays separate. Nothing opens automatically."}</p>${[
       ["clarify", "Clarification", "What is being asked?"],
       ["hint", "Conceptual hint", "Find a direction"],
       ["setup", "Equation & setup", "Start the reasoning"],
@@ -999,6 +1028,7 @@ function bootStudio() {
     }
   }
   function finalReview(p,r){
+    if(state.session.completed && r.answer && p.checkpoints)return '<details><summary>Review my steps</summary>'+stem(p.prompt)+CalcSteps.history(p,r.answer,false,true)+'<p class="preline">'+esc(r.work)+'</p><details><summary>Reveal worked solution</summary><p class="preline">'+stem(p.solution)+'</p></details></details>';
     if(state.session.completed && r.answer && p.kind==="pathway")return '<details><summary>Review my steps</summary>'+ReactionSteps.saved(p,r.answer)+'<details><summary>Reveal worked solution</summary>'+stem(p.solution)+ReactionSteps.solutions(p)+'</details></details>';
     if(state.session.completed && r.answer && ["mechanism","molecule"].includes(p.kind)){
       const mine=p.kind==="mechanism"?MechanismStudio.savedAnswer(p,r.answer):MoleculeStudio.decode(r.answer).map(s=>MoleculeStudio.svg(s.smiles)).join("");
@@ -1167,7 +1197,7 @@ function bootStudio() {
         .reverse()
         .map(
           (a) =>
-            `<details><summary>${a.status === "self" ? "○ Pending self-check" : a.correct ? "✓ Correct" : "↺ Review"} · ${esc(problem(a.id).title)} · ${new Date(a.at).toLocaleDateString()}${a.selfAssessed ? " · self-assessed" : ""}</summary><p>Your answer: ${problem(a.id).kind==="pathway"?ReactionSteps.saved(problem(a.id),a.answer):problem(a.id).kind === "mechanism" ? window.MechanismStudio?.savedAnswer(problem(a.id), a.answer) || "Saved arrows" : problem(a.id).kind === "molecule" ? window.MoleculeStudio?.savedAnswer(a.answer) || "Saved molecule drawing" : esc(a.answer)} ${esc(a.units || "")}</p><p class="preline">${esc(a.work)}</p><button onclick="openProblem('${a.id}')">Retry problem</button></details>`,
+            `<details><summary>${a.status === "self" ? "○ Pending self-check" : a.correct ? "✓ Correct" : "↺ Review"} · ${esc(problem(a.id).title)} · ${new Date(a.at).toLocaleDateString()}${a.selfAssessed ? " · self-assessed" : ""}</summary><p>Your answer: ${problem(a.id).checkpoints?CalcSteps.history(problem(a.id),a.answer,false,true):problem(a.id).kind==="pathway"?ReactionSteps.saved(problem(a.id),a.answer):problem(a.id).kind === "mechanism" ? window.MechanismStudio?.savedAnswer(problem(a.id), a.answer) || "Saved arrows" : problem(a.id).kind === "molecule" ? window.MoleculeStudio?.savedAnswer(a.answer) || "Saved molecule drawing" : esc(a.answer)} ${esc(a.units || "")}</p><p class="preline">${esc(a.work)}</p><button onclick="openProblem('${a.id}')">Retry problem</button></details>`,
         )
         .join("") || "<p>Your first attempt will start the history.</p>"
     }</section>`;
@@ -1208,7 +1238,7 @@ function bootStudio() {
     render();
   }
   function browseEngineeringSet(code,index){
-    const match=bank.find(p=>p.courseCode===code && p.sourceTag?.endsWith(index===4?"Advanced reactions":index===3?"Product and mechanism pairs":"Engineering set "+index));
+    const match=bank.find(p=>p.courseCode===code && p.sourceTag?.endsWith(index===5?"Advanced calculus":index===4?"Advanced reactions":index===3?"Product and mechanism pairs":"Engineering set "+index));
     if(!match)return;
     changeCourse(match.subject,true);
     state.filters.source=match.sourceTag;
@@ -1217,7 +1247,7 @@ function bootStudio() {
   function coverage() {
     return `${heading("HONEST COVERAGE", "What is covered—and what is still missing.", "Explore course totals, original practice sets and past exam sources. Your instructor determines current exam coverage.")}<div class="stat-grid"><div><b>${hubs.length}</b><span>Learning hubs</span></div><div><b>${hubs.reduce((n, h) => n + h.examples.length, 0)}</b><span>Worked-example views · shared problem bank</span></div><div><b>${bank.length}</b><span>Practice questions across ${courses.length} courses</span></div><div><b>${bank.filter(p=>p.sourceTag?.includes("Engineering set ")).length}</b><span>Original engineering set questions</span></div></div><section class="panel"><h2>Curriculum map</h2><p>Select a course to browse its questions or a topic to open its learning hub.</p>
     <div class="actions">${courses.map(c=>`<button type="button" onclick="changeCourse('${esc(c)}',true);go('library')">${esc(c)} · ${bank.filter(p=>p.subject===c).length}</button>`).join("")}</div>
-    <div class="actions"><button type="button" onclick="browseEngineeringSet('CHEM 2260',3)">Organic Chemistry II · Product and mechanism pairs · 10</button><button type="button" onclick="browseEngineeringSet('CHEM 2260',4)">Organic Chemistry II · Advanced reactions · 50</button></div>
+    <div class="actions"><button type="button" onclick="browseEngineeringSet('CHEM 2260',3)">Organic Chemistry II · Product and mechanism pairs · 10</button><button type="button" onclick="browseEngineeringSet('CHEM 2260',4)">Organic Chemistry II · Advanced reactions · 50</button><button type="button" onclick="browseEngineeringSet('MATH 1020',5)">Calculus II · Advanced calculus · 50</button></div>
     ${[...StudioCourses.catalog.values()].map(({name,code})=>{
       const sets=bank.filter(p=>p.subject===name&&p.sourceTag?.includes("Engineering set "));
       return `<details><summary>${esc(code)} · ${sets.length} original engineering questions</summary><p>Written for the supplied topic outline. These sets use university exam formats and contain no copied past-exam questions.</p><div class="actions">${[...new Set(sets.map(p=>p.sourceTag))].map(tag=>`<button type="button" onclick="browseEngineeringSet('${esc(code)}',${tag.endsWith(' 1')?1:2})">${esc(tag)} · ${sets.filter(p=>p.sourceTag===tag).length}</button>`).join("")}</div></details>`;
