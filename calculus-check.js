@@ -235,7 +235,7 @@ window.CalculusCheck = (() => {
   const rules=new Map();
   for(const p of bank.flatMap(q=>q.checkpoints||[q])){
     if(p.tool==="math" && (p.mathKey||p.format)){
-      rules.set(p.id,{indefinite:!!p.indefinite,target:p.mathKey?parse(p.mathKey):null});
+      rules.set(p.id,{indefinite:!!p.indefinite,domain:p.domain?.split(",").map(Number),target:p.mathKey?parse(p.mathKey):null});
       continue;
     }
     if(p.subject!=="Calculus I")continue;
@@ -322,6 +322,7 @@ window.CalculusCheck = (() => {
     let count=0;
     for(const x of probes){
       if(rule.positive && x<=0)continue;
+      if(rule.domain && !(x>rule.domain[0] && x<rule.domain[1]))continue;
       const expected=rule.target.at(x,0)[0];
       if(!Number.isFinite(expected)||Math.abs(expected)>1e12)continue;
       const [y,slope]=expr.at(x,0);

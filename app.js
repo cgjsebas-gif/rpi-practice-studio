@@ -1249,7 +1249,7 @@ function bootStudio() {
     render();
   }
   function browseEngineeringSet(code,index){
-    const match=bank.find(p=>p.courseCode===code && p.sourceTag?.endsWith(index===5?"Advanced calculus":index===4?"Advanced reactions":index===3?"Product and mechanism pairs":"Engineering set "+index));
+    const match=bank.find(p=>p.courseCode===code && p.sourceTag?.endsWith(index===6?"University set":index===5?"Advanced calculus":index===4?"Advanced reactions":index===3?"Product and mechanism pairs":"Engineering set "+index));
     if(!match)return;
     changeCourse(match.subject,true);
     state.filters.source=match.sourceTag;
@@ -1258,6 +1258,13 @@ function bootStudio() {
   function coverage() {
     return `${heading("HONEST COVERAGE", "What is covered—and what is still missing.", "Explore course totals, original practice sets and past exam sources. Your instructor determines current exam coverage.")}<div class="stat-grid"><div><b>${hubs.length}</b><span>Learning hubs</span></div><div><b>${hubs.reduce((n, h) => n + h.examples.length, 0)}</b><span>Worked-example views · shared problem bank</span></div><div><b>${bank.length}</b><span>Practice questions across ${courses.length} courses</span></div><div><b>${bank.filter(p=>p.sourceTag?.includes("Engineering set ")).length}</b><span>Original engineering set questions</span></div></div><section class="panel"><h2>Curriculum map</h2><p>Select a course to browse its questions or a topic to open its learning hub.</p>
     <div class="actions">${courses.map(c=>`<button type="button" onclick="changeCourse('${esc(c)}',true);go('library')">${esc(c)} · ${bank.filter(p=>p.subject===c).length}</button>`).join("")}</div>
+    <section class="panel"><h3>University practice sets</h3>
+    <p>Original problems modeled on open courses and question banks. These are separate from past exams.</p>
+    <div class="actions">${[...StudioCourses.catalog.values()].map(({name,code})=>{
+      const count=bank.filter(p=>p.courseCode===code && p.sourceTag?.endsWith("University set")).length;
+      return count?`<button type="button" onclick="browseEngineeringSet('${esc(code)}',6)">${esc(name)} · University set · ${count}</button>`:"";
+    }).join("")}</div>
+    <p class="small"><a href="https://tutorial.math.lamar.edu/Problems/CalcII/CalcII.aspx">Paul’s calculus practice</a> · <a href="https://ocw.mit.edu/courses/18-02sc-multivariable-calculus-fall-2010/pages/2.-partial-derivatives/">MIT multivariable calculus</a> · <a href="https://ocw.mit.edu/courses/5-13-organic-chemistry-ii-fall-2003/pages/exams/">MIT organic chemistry exams</a> · <a href="https://openstax.org/books/organic-chemistry/pages/19-additional-problems">OpenStax carbonyl additions</a> · <a href="https://openstax.org/books/organic-chemistry/pages/23-additional-problems">OpenStax condensations</a></p></section>
     <div class="actions"><button type="button" onclick="browseEngineeringSet('CHEM 2260',3)">Organic Chemistry II · Product and mechanism pairs · 10</button><button type="button" onclick="browseEngineeringSet('CHEM 2260',4)">Organic Chemistry II · Advanced reactions · 50</button><button type="button" onclick="browseEngineeringSet('MATH 1020',5)">Calculus II · Advanced calculus · 50</button></div>
     ${[...StudioCourses.catalog.values()].map(({name,code})=>{
       const sets=bank.filter(p=>p.subject===name&&p.sourceTag?.includes("Engineering set "));

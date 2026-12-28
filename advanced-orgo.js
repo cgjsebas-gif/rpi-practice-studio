@@ -165,6 +165,7 @@
       [["o","O⁻",400,47,3],["c","C",400,180],["n",nu,195,180],["l",leaving,610,180],["r",left,400,304]],
       [["co","c","o"],["cn","c","n"],["cl","c","l"],["cr","c","r"]],[["o","co"],["cl","l"]]));
   }
+  window.CampusFrames={attack,proton,collapse};
   path("diels","allyl","Trap a delocalized cation","Add HBr to buta-1,3-diene by the ionic 1,4 pathway. Use the indicated resonance contributors. Number from the left.",
     "Start by protonating C1. Combine π migration and capture in the second frame.","Resonance changes electrons, not the carbon skeleton.",
     explain("Protonate C1 using the first π pair. H–Br cleavage supplies bromide and leaves the secondary allylic cation at C2.",
