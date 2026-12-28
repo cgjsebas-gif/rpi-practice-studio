@@ -22,6 +22,7 @@ window.StudioMotion = (() => {
     cancelAnimationFrame(frame);
 
     delete app.dataset.motion;
+    app.style.removeProperty("--archive-delay");
     for (const el of layers.splice(0)) el.remove();
     for (const [el, value] of counters) el.textContent = value;
     counters = [];
@@ -187,15 +188,22 @@ window.StudioMotion = (() => {
       rays.append(ray);
     }
   }
-  function courseZoom({canvas, rect}) {
-    const ghost = layer(document.body,"planet-launch");
-    Object.assign(ghost.style, {top:rect.top+"px",left:rect.left+"px",width:rect.width+"px",height:rect.height+"px"});
-    ghost.style.setProperty("--launch-color",app.style.getPropertyValue("--course"));
-    const destination = find("#content").getBoundingClientRect();
-    ghost.style.setProperty("--zoom-x",destination.left+destination.width/2-rect.left-rect.width/2+"px");
-    ghost.style.setProperty("--zoom-y",innerHeight*.42-rect.top-rect.height/2+"px");
-    ghost.style.setProperty("--zoom-size",Math.min(innerWidth,innerHeight)*1.65/rect.width);
-    copyPlanet(canvas,ghost);
+  const flightTime = 2100;
+  function courseZoom({name,code,rect}) {
+    const scene = layer(document.body,"planet-launch");
+    scene.style.setProperty("--launch-color",app.style.getPropertyValue("--course"));
+    scene.style.setProperty("--flight",flightTime+"ms");
+    app.style.setProperty("--archive-delay",flightTime-310+"ms");
+    const width = Math.min(innerWidth,innerHeight)*.86;
+    scene.style.setProperty("--globe-width",width+"px");
+    scene.style.setProperty("--start-x",rect.left+rect.width/2-innerWidth/2+"px");
+    scene.style.setProperty("--start-y",rect.top+rect.height/2-innerHeight*.43+"px");
+    scene.style.setProperty("--start-scale",rect.width/width);
+    window.Arcade.courseScene(scene,name);
+    const label=layer(scene,"arrival-label");
+    const badge=document.createElement("b");
+    badge.textContent=code;
+    label.append(badge,document.createTextNode(name));
   }
   function mount(page, key, feedback) {
     const first = previous === undefined;
@@ -249,19 +257,27 @@ window.StudioMotion = (() => {
     else if (page === "assignments" || page === "skills") stagger(".assignment-card,.skill-item,.skill-satellite-grid > *",30,120);
     else if (page === "orbitarium") warp();
     app.dataset.motion = effect;
-    timer = setTimeout(cancel, ["reference","bookmarks"].includes(page) ? 1210 : 340);
+    timer = setTimeout(cancel, effect === "launch" ? flightTime : ["reference","bookmarks"].includes(page) ? 1210 : 340);
   }
   function selection() {
     if (mode() !== "off") find('[data-answer-option][aria-pressed=true]')?.classList.add("answer-tick");
   }
   document.addEventListener("keydown",enter,true);
   document.addEventListener("click",event => {
-    const canvas = event.target.closest?.(".course-card")?.querySelector(".sector-planet");
+    const card = event.target.closest?.(".course-card");
+    const canvas = card?.querySelector(".sector-planet");
     if (canvas?.offsetWidth && mode() === "full") {
-      launch = {canvas,rect:canvas.getBoundingClientRect()};
+      launch = {name:card.querySelector("h3").textContent,code:card.querySelector("p").textContent,rect:canvas.getBoundingClientRect()};
       setTimeout(() => {launch = null},0);
     }
   },true);
+  // Navigation has already committed. Reveal the interactive archive on input.
+  function skipFlight() {
+    if (app.dataset.motion === "launch") cancel();
+  }
+  for (const type of ["pointerdown","keydown","wheel"]) {
+    document.addEventListener(type,skipFlight,{capture:true,passive:true});
+  }
   window.addEventListener("studio:theme",cancel);
   window.addEventListener("pagehide",cancel);
   function visibility() {

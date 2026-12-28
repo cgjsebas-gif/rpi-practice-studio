@@ -53,21 +53,25 @@ window.Arcade=(()=>{
     if(status==="correct")tone(820,.12);
     if(status==="incorrect")tone(245,.08);
   }
-  function planet(g,cx,cy,r,i){
+  function planet(g,cx,cy,r,i,scale=1){
     const pal=palettes[i],ring=i===0||i===4;
     function band(front){
       for(let x=-r*1.52;x<r*1.52;x+=.35){
         const y=(front?1:-1)*.37*r*Math.sqrt(Math.max(0,1-(x/(r*1.52))**2))-.35*x;
         g.fillStyle=pal[front?3:1];g.fillRect(Math.round(cx+x),Math.round(cy+y),1,2);
+        if(scale<1){
+          g.fillStyle=pal[front?2:0];g.fillRect(Math.round(cx+x),Math.round(cy+y)+2,1,3);
+          g.fillStyle=pal[front?4:2];g.fillRect(Math.round(cx+x),Math.round(cy+y)-3,1,1);
+        }
       }
     }
     if(ring)band(false);
     for(let y=-r;y<=r;y++)for(let x=-r;x<=r;x++){
       const d=(x*x+y*y)/(r*r);
       if(d>1)continue;
-      const cloud=Math.sin(.55*y+.14*x+2*d)+Math.sin(1.4*y+.34*x);
+      const cloud=Math.sin((.55*y+.14*x)*scale+2*d)+Math.sin((1.4*y+.34*x)*scale);
       const light=Math.sqrt(1-d)-.72*y/r+.22*x/r;
-      const texture=i===2?Math.sin(x*.47+Math.cos(y*.5))*Math.cos(y*.41):cloud*.33;
+      const texture=i===2?Math.sin(x*.47*scale+Math.cos(y*.5*scale))*Math.cos(y*.41*scale):cloud*.33;
       let n=Math.max(0,Math.min(4,Math.floor(.7+light*2.3+texture+Math.sin(x*751+y*391)*.29)));
       if(d>.9&&y<0)n=4;
       g.fillStyle=pal[n];g.fillRect(cx+x,cy+y,1,1);
@@ -79,6 +83,90 @@ window.Arcade=(()=>{
     canvas.setAttribute("aria-hidden","true");canvas.className="sector-planet";
     planet(canvas.getContext("2d"),32,24,19,i);
     return canvas;
+  }
+  // Low-resolution art layers for the trip from a course card to its archive.
+  // Paint only on demand. CSS moves the layers independently during descent.
+  function courseScene(host,name) {
+    const i=names.indexOf(name);
+    if(i<0)return;
+    const pal=palettes[i], accent=colors[i];
+    const w=Math.max(120,Math.min(560,Math.round(224*innerWidth/innerHeight)));
+    const h=224, mid=w/2, horizon=132;
+    let seed=293+i*191;
+    const random=()=>((seed=seed*16807%2147483647)/2147483647);
+    function paint(cls,width=w,height=h) {
+      const c=document.createElement("canvas");
+      c.width=width;c.height=height;c.className=cls;
+      host.append(c);
+      return c.getContext("2d");
+    }
+    function sky(g,count,limit) {
+      for(let n=0;n<count;n++){
+        const x=Math.floor(random()*w), y=Math.floor(random()*limit);
+        g.fillStyle=[accent,"#fdf5dc","#7789cd","#515784"][n%4];
+        g.fillRect(x,y,1,1);
+        if(n%32===0){g.fillRect(x-1,y,3,1);g.fillRect(x,y-1,1,3)}
+      }
+    }
+    const space=paint("arrival-space");
+    const halo=space.createRadialGradient(mid,94,0,mid,94,Math.max(115,w*.47));
+    halo.addColorStop(0,pal[1]);halo.addColorStop(.53,pal[0]+"70");halo.addColorStop(1,"#060a1a");
+    space.fillStyle=halo;space.fillRect(0,0,w,h);
+    sky(space,w,224);
+    const globe=paint("arrival-globe",256,192);
+    // Use the same light, cloud bands and ring angle as the small emblem.
+    planet(globe,128,96,76,i,.25);
+    const terrain=paint("arrival-land");
+    const dawn=terrain.createLinearGradient(0,0,0,h);
+    const sunlight=["#9cfaff","#ffdb77","#c3ff98","#ffad8b","#f7bbff"][i];
+    ["#080e28",pal[0],pal[2],sunlight,pal[1],"#080e28"].forEach((color,j)=>
+      dawn.addColorStop([0,.24,.5,.59,.65,1][j],color));
+    terrain.fillStyle=dawn;terrain.fillRect(0,0,w,h);
+    sky(terrain,Math.floor(w*.5),86);
+    // Striped dawn, wind bands, and broken light across the basin.
+    for(let y=-27;y<=27;y++){
+      if(y>0 && y%5===0)continue;
+      const dx=Math.floor(Math.sqrt(729-y*y));
+      terrain.fillStyle=y<-8?"#fff8dd":sunlight;
+      terrain.fillRect(Math.floor(mid)-dx,106+y,2*dx,1);
+    }
+    for(let n=0;n<w;n++){
+      terrain.fillStyle=n%2?pal[3]+"55":pal[0]+"44";
+      terrain.fillRect(Math.floor(random()*w),Math.floor(52+random()*74),Math.ceil(random()*36),1);
+    }
+    for(let n=0;n<w*3;n++){
+      const dy=Math.floor(random()*92),x=Math.floor(random()*w);
+      terrain.fillStyle=Math.abs(x-mid)<(5+dy*.46)*random()?sunlight:pal[n%4]+"99";
+      terrain.fillRect(x,horizon+dy,Math.ceil(random()*(2+dy*.13)),1);
+    }
+    // Receding cliffs frame the landing corridor. Each course has its own skyline.
+    for(let depth=0;depth<3;depth++){
+      const g=depth===2?paint("arrival-rim"):terrain;
+      const base=[133,150,183][depth], phase=seed%31;
+      const rock=[pal[1],pal[0],"#070d24"][depth];
+      const edge=[pal[3],pal[2],pal[1]][depth];
+      for(let x=0;x<w;x++){
+        const side=Math.abs(x-mid)/mid;
+        const shore=side-(.09+depth*.15);
+        if(shore<=0)continue;
+        const wave=Math.sin(x*.073+phase)+.46*Math.sin(.23*x)+.2*Math.sin(x*.51);
+        let ridge=(22+depth*7+wave*11)*side;
+        if(i===0) ridge+=22*Math.abs(Math.sin(x*.15))*side;
+        if(i===1) ridge=Math.round(ridge/10)*10+8;
+        if(i===2) ridge+=Math.abs(Math.cos(x*.39))*11;
+        if(i===3) ridge+=14*Math.sin(x*.058+phase);
+        if(i===4) ridge+=Math.abs(Math.sin(Math.floor(x/6)*19))*27;
+        const taper=Math.min(1,shore*4);
+        const y=base-Math.floor((ridge+random()*2)*taper)+(depth===2?Math.floor((h-base)*(1-taper)):0);
+        const foot=base+Math.floor(taper*(4+3*Math.sin(x*.16)+2*random()));
+        g.fillStyle=rock;g.fillRect(x,y,1,depth===2?h:foot-y+1);
+        g.fillStyle=edge;g.fillRect(x,y,1,1+Math.floor(random()*4));
+        if(random()<.21){
+          g.fillStyle=accent;g.fillRect(x,y,1,1);
+          if(i===4)g.fillRect(x,y+7,1,2);
+        }
+      }
+    }
   }
   function scene(){
     if(bitmap)return bitmap.cloneNode();
@@ -186,5 +274,5 @@ window.Arcade=(()=>{
       if(i>=0&&$(".page-head"))$(".page-head").prepend(icon(i));
     }
   }
-  return {mount,apply,color,feedback};
+  return {mount,apply,color,feedback,courseScene};
 })();
