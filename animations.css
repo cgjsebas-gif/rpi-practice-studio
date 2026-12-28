@@ -213,3 +213,26 @@ html[data-paused] #app *::before,html[data-paused] #app *::after {animation-play
 html[data-fx=minimal] #orbit-dialog[data-returning]::backdrop {animation-duration:120ms}
 html[data-fx=off] #orbit-dialog::backdrop {animation:none}
 html[data-fx=minimal] #app .quiet-arrival {animation:quick-fade 120ms linear!important}
+
+/* The flight shares the survey dialog's top layer and leaves its layout intact. */
+#orbit-dialog[data-in-space] {
+  background:transparent;border-color:transparent;box-shadow:none;overflow:hidden;
+}
+#orbit-dialog[data-in-space]::backdrop {background:transparent}
+#orbit-dialog[data-in-space] > :not(.survey-flight,.survey-destination) {opacity:0;pointer-events:none}
+#orbit-dialog[data-flight=planet][data-returning] {pointer-events:auto}
+#orbit-dialog[data-flight=planet][data-returning]::backdrop {animation:none}
+#orbit-dialog .survey-flight {
+  display:block;position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;
+  z-index:10;image-rendering:pixelated;pointer-events:none;
+}
+#orbit-dialog .survey-destination {
+  position:fixed;z-index:11;inset:auto 0 0;padding:7vh 12px 8vh;
+  background:linear-gradient(transparent,#04081bea);color:white;
+  text-align:center;font:750 clamp(1.4rem,3vw,2.5rem)/1.25 system-ui;
+  letter-spacing:-.035em;text-shadow:0 2px 5px #060920;pointer-events:none;
+}
+#orbit-dialog .survey-destination b {
+  display:block;text-transform:uppercase;letter-spacing:1px;
+  font:700 clamp(11px,1.1vw,15px)/1.6 ui-monospace,monospace;margin-bottom:6px;
+}

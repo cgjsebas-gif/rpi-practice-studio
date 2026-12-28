@@ -110,6 +110,21 @@ window.StudioMotion = (() => {
     const fx = mode();
     if (fx === "off" || document.hidden || !dialog.animate) return;
     const full = fx === "full";
+    if (full && kind === "planet" && window.PlanetFlight) {
+      if (exiting && v.trip?.active) {
+        v.trip.reverse();
+        return v.trip;
+      }
+      const trip = window.PlanetFlight.start(v,exiting);
+      if (trip) {
+        v.trip=trip;
+        v.animations=[trip];
+        trip.finished.then(()=>{
+          if(v.trip===trip){v.trip=null;v.animations=[]}
+        });
+        return trip;
+      }
+    }
     const {ms,tilt,art} = flights[kind];
     // Sample an interrupted approach before restoring the untransformed box.
     const current = getComputedStyle(dialog);
@@ -145,21 +160,35 @@ window.StudioMotion = (() => {
     resetVisit();
     if (v.dialog.open) v.dialog.close();
   }
-  function land(kind,locate) {
+  function land(kind,locate,world) {
     const dialog = find("#orbit-dialog");
     if (!dialog?.open) return;
     resetVisit();
-    const v = visit = {dialog,kind,locate,events:new AbortController(),animations:[]};
+    const v = visit = {dialog,kind,locate,world,events:new AbortController(),animations:[]};
     dialog.dataset.flight = kind;
     function leave(event) {
       event.preventDefault();
-      if (dialog.dataset.returning) return;
+      if (dialog.dataset.returning) { finishVisit(v); return; }
       dialog.dataset.returning = "true";
       const travel = fly(v,true);
       if (travel) travel.finished.then(()=>finishVisit(v),()=>finishVisit(v));
       else finishVisit(v);
     }
     const options = {signal:v.events.signal};
+    if (kind === "planet") {
+      function skip(event) {
+        if (!v.trip?.active || event.key === "Escape") return;
+        if(event.type==="click" && event.target.closest?.(".dialog-top button,.scene-fx"))return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (dialog.dataset.returning) finishVisit(v);
+        else v.trip.cancel();
+      }
+      for (const type of ["click","keydown","wheel"]) {
+        dialog.addEventListener(type,skip,{...options,capture:true,passive:false});
+      }
+      window.addEventListener("resize",()=>v.trip?.cancel(),options);
+    }
     dialog.addEventListener("cancel",leave,options);
     dialog.querySelector(".dialog-top button").onclick = leave;
     dialog.addEventListener("close",()=>{if (!dialog.open && v===visit) resetVisit()},options);

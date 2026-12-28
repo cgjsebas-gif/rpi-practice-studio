@@ -444,14 +444,14 @@ window.Orbitarium = (() => {
     };
     canvas.onclick=ev=>hit(ev)?.action();
   }
-  function visit(kind, source, id, j) {
+  function visit(kind, source, id, j, world) {
     window.StudioMotion?.land(kind, () => {
       if (source?.isConnected) {
         const rect = (source.querySelector("canvas,svg,img") || source).getBoundingClientRect();
         return {x:rect.left+rect.width/2,y:rect.top+rect.height/2,width:Math.min(rect.width,rect.height)};
       }
       return document.getElementById("orbit-canvas")?.locateBody?.(kind,id,j);
-    });
+    },world);
   }
   function modal(title, html) {
     window.StudioMotion?.resetVisit();
@@ -613,7 +613,7 @@ window.Orbitarium = (() => {
       `<div class="planet-profile ${p.isLateSubmission ? "planet--late" : ""}"><div class="surface"><img src="${w.src}" alt="${e(w.alt)}" style="filter:hue-rotate(${w.hue}deg);transform:scaleX(${w.flip?-1:1})"></div><div class="survey-line"><span>${e(w.realm)} · ${e(C.themes[p.theme].name)} / Surface survey</span><button type="button" class="scene-fx">FX</button></div></div>${moonLinks(p,i)}<section class="world-story">${w.bio.split("\n\n").map(text=>`<p>${e(text)}</p>`).join("")}</section><h3>${e(p.title)}</h3><p>${e(p.topic)}</p><p>Completed: ${e(p.completedAt?.slice(0, 10) || "Date not recorded")}<br>Due: ${e(dueLabel(p.dueAt))}<br>Source: ${e(p.source)}</p><p class="moon-label">${e(timingLabel(p))}</p><button onclick="Orbitarium.editDates(${data.assignments.findIndex(a => a.key === p.key)})">Edit due / submission dates</button><p>${e(p.notes)}</p><label>Change world theme<select id="planet-theme">${options()}</select></label><small>${cycleNote}</small><button id="save-theme">Save theme</button>`,
     );
     window.OrbitMotion?.viewer(document.getElementById("orbit-dialog"),w);
-    visit("planet",source,i);
+    visit("planet",source,i,null,w);
     document.getElementById("planet-theme").value = p.theme;
     document.getElementById("save-theme").onclick = () => {
       try {
