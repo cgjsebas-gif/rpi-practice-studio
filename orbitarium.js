@@ -1140,10 +1140,11 @@ window.Orbitarium = (() => {
     },
     page: (d) => {
       const prior = page;
+      const source = document.getElementById("orbit-canvas");
       page = Math.max(0, page + d);
       savePreferences();
       results();
-      window.StudioMotion?.sector(page-prior);
+      window.StudioMotion?.sector(prior,page,source);
     },
     mode: () => {
       mode = mode === "solar" ? "grid" : "solar";

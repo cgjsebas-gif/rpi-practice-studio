@@ -199,12 +199,25 @@ html[data-paused] #app *::before,html[data-paused] #app *::after {animation-play
 
 
 /* Travel within the Orbitarium. The controls stay in place during sector changes. */
-@keyframes sector-shift {
-  from {transform:translateX(var(--drift)) scale(.975);opacity:.24}
-  to {transform:none;opacity:1}
+
+#orbit-results .planet-grid {position:relative}
+.hyperjump {
+  position:absolute;inset:0;overflow:hidden;z-index:3;pointer-events:none;
+  background:#060713;display:grid;place-items:center;
 }
-@media(prefers-reduced-motion:no-preference) {
-  [data-fx=full] #orbit-results .sector-arrival {animation:sector-shift 260ms var(--settle)}
+.planet-grid .hyperjump {max-height:min(58vh,620px)}
+#orbit-results .hyperjump canvas {
+  position:absolute;inset:0;width:100%;height:100%;object-fit:cover;
+  image-rendering:pixelated;pointer-events:none;
+}
+.hyperjump span {
+  position:absolute;bottom:12%;color:#dcffff;background:#080f26e6;
+  border-inline:3px solid #6bfaff;padding:6px 14px;white-space:pre;
+  font:700 clamp(11px,1.1vw,15px)/1.4 monospace;letter-spacing:2px;
+}
+@media(prefers-reduced-motion:reduce) {
+  .hyperjump {display:none}
+  html[data-fx=full] #app .quiet-arrival {animation:quick-fade 120ms linear!important}
 }
 #orbit-dialog .signal-badge {display:block;width:120px;height:72px;margin:0 auto;image-rendering:pixelated}
 #orbit-dialog[data-returning] {pointer-events:none}

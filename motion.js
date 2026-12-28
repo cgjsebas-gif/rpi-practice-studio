@@ -28,6 +28,7 @@ window.StudioMotion = (() => {
     counters = [];
   }
   function before() {
+    window.SectorFlight?.cancel();
     resetVisit();
     gate?.remove();
     gate = null;
@@ -74,13 +75,17 @@ window.StudioMotion = (() => {
     app.dataset.motion = mode() === "full" ? "boot" : "fade";
     timer = setTimeout(cancel, 310);
   }
-  function sector(direction) {
+  function sector(from,to,source) {
+    const direction = to-from;
     if (!direction || mode() === "off" || document.hidden) return;
     const results = find("#orbit-results");
     if (!results) return;
-    results.style.setProperty("--drift", direction > 0 ? "32px" : "-32px");
+    if (mode() === "full" && window.SectorFlight) {
+      window.SectorFlight.start(results,from,to,source);
+      return;
+    }
     for (const el of results.querySelectorAll(".orbit-space,.planet-grid,.skill-satellite-grid,.orbit-sector span")) {
-      el.classList.add(mode() === "full" ? "sector-arrival" : "quiet-arrival");
+      el.classList.add("quiet-arrival");
     }
   }
   // Each silhouette approaches at a different angle and speed. Only the
@@ -301,18 +306,29 @@ window.StudioMotion = (() => {
     }
   },true);
   // Navigation has already committed. Reveal the interactive archive on input.
-  function skipFlight() {
+  function skipFlight(event) {
+    // Consume a skip on the map before it can open an obscured object.
+    if (event.type === "pointerdown" && event.target.closest?.(".orbit-space")?.querySelector(".hyperjump")) {
+      const map = event.target;
+      const swallow = e => {
+        if (e.target === map && e.detail) e.stopImmediatePropagation();
+      };
+      document.addEventListener("click",swallow,{once:true,capture:true});
+      setTimeout(()=>document.removeEventListener("click",swallow,true),600);
+    }
+    window.SectorFlight?.cancel();
     if (app.dataset.motion === "launch") cancel();
   }
   for (const type of ["pointerdown","keydown","wheel"]) {
     document.addEventListener(type,skipFlight,{capture:true,passive:true});
   }
-  window.addEventListener("studio:theme",cancel);
-  window.addEventListener("pagehide",cancel);
+  function stopMotion() { window.SectorFlight?.cancel(); cancel(); }
+  window.addEventListener("studio:theme",stopMotion);
+  window.addEventListener("pagehide",stopMotion);
   function visibility() {
     root.toggleAttribute("data-paused",document.hidden);
     if (document.hidden) {
-      cancel();
+      stopMotion();
       if (visit?.dialog.dataset.returning) finishVisit(visit);
     }
   }
