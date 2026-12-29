@@ -1,11 +1,16 @@
 // Offline MathML for a bounded subset of authored TeX. Unknown syntax stays readable.
 window.StudioStem=(()=>{
   const escape=s=>String(s??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#39;");
-  const symbols={int:"∫",sum:"∑",infty:"∞",pi:"π",theta:"θ",to:"→",le:"≤",ge:"≥",cdot:"·",pm:"±",times:"×",ne:"≠",lvert:"|",rvert:"|",lVert:"‖",rVert:"‖",partial:"∂"};
+  const symbols={omega:"ω",alpha:"α",beta:"β",Delta:"Δ",mu:"μ",lambda:"λ",tau:"τ",phi:"ϕ",varphi:"φ",sigma:"σ",
+    circ:"°",Rightarrow:"⇒",perp:"⊥",approx:"≈",propto:"∝",neq:"≠",ell:"ℓ",dots:"…",ldots:"…",mp:"∓",parallel:"∥",imath:"ı",div:"÷",
+    int:"∫",sum:"∑",infty:"∞",pi:"π",theta:"θ",to:"→",le:"≤",ge:"≥",cdot:"·",pm:"±",times:"×",ne:"≠",lvert:"|",rvert:"|",lVert:"‖",rVert:"‖",partial:"∂"};
   function formula(src){
     try{
       if(src.length>800)throw Error();
-      const ts=src.match(/\\[A-Za-z]+|\\,|\d+(?:\.\d+)?|[^\s]/gu)||[];
+      // In TeX the shorthand \tfrac12 has two single-digit arguments.
+      const ts=src.replace(/\\(?:left|right|big)\b/g,"")
+        .replace(/\\[td]?frac\s*(\d)\s*(\d)/g,"\\frac{$1}{$2}")
+        .match(/\\text\{[^{}]*\}|\\ |\\[A-Za-z]+|\\,|\d+(?:\.\d+)?|[^\s]/gu)||[];
       let i=0;
       function atom(){
         const t=ts[i++];
@@ -16,7 +21,12 @@ window.StudioStem=(()=>{
           return "<mrow>"+content+"</mrow>";
         }
         if(t==="\\vec")return "<mover accent='true'>"+atom()+"<mo>→</mo></mover>";
-        if(t==="\\frac")return "<mfrac>"+atom()+atom()+"</mfrac>";
+        if(/^\\text\{/.test(t))return "<mtext>"+escape(t.slice(6,-1))+"</mtext>";
+        if(t==="\\mathrm")return '<mstyle mathvariant="normal">'+atom()+'</mstyle>';
+        if(t==="\\hat"||t==="\\bar")return "<mover accent='true'>"+atom()+"<mo>"+(t==="\\hat"?"^":"¯")+"</mo></mover>";
+        if(t==="\\underbrace")return "<munder>"+atom()+"<mo>⏟</mo></munder>";
+        if(t==="\\ "||t==="\\quad"||t==="\\qquad")return '<mspace width="'+(t==="\\ "?".3":t==="\\quad"?"1":"2")+'em"/>';
+        if(/^\\[td]?frac$/.test(t))return "<mfrac>"+atom()+atom()+"</mfrac>";
         if(t==="\\sqrt")return "<msqrt>"+atom()+"</msqrt>";
         if(t==="\\,")return '<mspace width=".2em"/>';
         if(t.startsWith("\\")){
@@ -38,7 +48,7 @@ window.StudioStem=(()=>{
             if(ts[i++]==="^"){if(sup)throw Error();sup=atom()}
             else {if(sub)throw Error();sub=atom()}
           }
-          const under=base==="\\sum"||base==="\\lim";
+          const under=base==="\\sum"||base==="\\lim"||base==="\\underbrace";
           const tag=sub&&sup?(under?"munderover":"msubsup"):sub?(under?"munder":"msub"):sup?"msup":"";
           out+=tag?"<"+tag+">"+a+sub+sup+"</"+tag+">":a;
         }
@@ -50,7 +60,11 @@ window.StudioStem=(()=>{
     }catch{return escape(src)}
   }
   function render(s){
-    return String(s??"").split(/(\$[^$\n]+\$)/g).map((part,i)=>i%2?formula(part.slice(1,-1)):escape(part)).join("");
+    return String(s??"").split(/(\$\$[^$]+\$\$|\$[^$\n]+\$)/g).map((part,i)=>{
+      if(i%2===0)return escape(part);
+      const border=part.startsWith("$$")?2:1;
+      return formula(part.slice(border,-border));
+    }).join("");
   }
   return {render,escape};
 })();

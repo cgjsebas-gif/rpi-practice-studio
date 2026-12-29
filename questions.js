@@ -60,7 +60,7 @@ const bank=[
     ],
     "kind": "number",
     "value": 1.97,
-    "relTol": 0.005,
+    "relTol": 0,
     "absTol": 0.005,
     "objective": "Apply product and chain rules",
     "calculate": "Use the symbolic setup, substitute the stated values, then check the requested form and units."
@@ -614,7 +614,7 @@ const bank=[
     ],
     "kind": "number",
     "value": 4,
-    "relTol": 0.005,
+    "relTol": 0,
     "absTol": 1e-8,
     "objective": "Read condensed and skeletal structures",
     "calculate": "Use the symbolic setup, substitute the stated values, then check the requested form and units."
@@ -647,7 +647,7 @@ const bank=[
     ],
     "kind": "number",
     "value": 6,
-    "relTol": 0.005,
+    "relTol": 0,
     "absTol": 1e-8,
     "objective": "Read condensed and skeletal structures",
     "calculate": "Use the symbolic setup, substitute the stated values, then check the requested form and units."
@@ -2581,7 +2581,7 @@ const bank=[
       "Apply it to this situation",
       "Explain the limitation or check"
     ],
-    "relTol": 0.005,
+    "relTol": 0,
     "absTol": 1e-8
   },
   {
@@ -4138,7 +4138,7 @@ const bank=[
       "Apply it to this situation",
       "Explain the limitation or check"
     ],
-    "relTol": 0.005,
+    "relTol": 0,
     "absTol": 1e-8
   },
   {
@@ -5098,7 +5098,7 @@ const bank=[
       "Apply it to this situation",
       "Explain the limitation or check"
     ],
-    "relTol": 0.005,
+    "relTol": 0,
     "absTol": 1e-8
   },
   {
@@ -5163,7 +5163,7 @@ const bank=[
       "Apply it to this situation",
       "Explain the limitation or check"
     ],
-    "relTol": 0.005,
+    "relTol": 0,
     "absTol": 1e-8
   },
   {
@@ -5195,7 +5195,7 @@ const bank=[
       "Apply it to this situation",
       "Explain the limitation or check"
     ],
-    "relTol": 0.005,
+    "relTol": 0,
     "absTol": 1e-8
   },
   {

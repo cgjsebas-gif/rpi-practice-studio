@@ -243,7 +243,7 @@ window.CalculusCheck = (() => {
     if(!key && !(p.kind==="number" && ["derivatives","integration","integral-apps","ftc"].includes(p.hub)))continue;
     const indefinite=/^[ABC]-1[5-8]$/.test(id);
     const target=key?parse(key):null;
-    const rule={indefinite,target,positive:id==="v4-15",line:/^[ABC]-7$/.test(id)};
+    const rule={indefinite,target,domain:id==="C-12"?[1/3,Infinity]:undefined,positive:id==="v4-15",line:/^[ABC]-7$/.test(id)};
     rules.set(p.id,rule);
     if(p.kind==="rubric")p.kind="expression";
     if(id==="q0")p.prompt=p.prompt.replace("Enter a factored expression.","Equivalent expanded and factored forms are accepted.");

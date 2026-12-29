@@ -25,7 +25,7 @@ window.PhysicsFinals = (() => {
   const entries = rows.map(([id,n,count,key,dup,type,difficulty,keywords,measurement]) => {
     const sourceId=id.slice(4,id.lastIndexOf("-Q")), topic=n===0?(measurement?"Units, precision and significant figures":"Vectors and components"):topics[n][0];
     return {id,sourceId,n,dup:dup||id,subject:"Physics I",topic,subtopic:topic,hub:measurement?"measurement":hubs[n],
-      title:sources[sourceId]+" · Q"+id.split("-Q")[1],prompt:topic,
+      title:sources[sourceId]+" · Q"+id.split("-Q")[1],prompt:id==="RPI-E1-F17-Q16"?"The original wording is imprecise. Identify the two equal and opposite pulls transmitted to the masses by the same ideal rope, then explain whether they are strictly a third-law pair.":topic,
       type,difficulty,keywords,minutes:4,kind:"choice",units:"",
       options:Array.from("ABCDE".slice(0,count)),answer:[key.toUpperCase()],
       source:"RPI Physics I · "+sources[sourceId]+" via jmdwest-ctrl",objective:topic,
@@ -38,6 +38,38 @@ window.PhysicsFinals = (() => {
   const esc = s => String(s||"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
   const sourceLink='<a href="'+url+'" target="_blank" rel="noopener">View source ↗</a>';
   let ready=false, pending, selected="PF";
+  // Keep guard digits and distinguish velocity from speed in the imported solutions.
+  const corrections={
+    "RPI-E2-F18-Q8": [["See the note: the exact", "The exact"], ["\\sqrt5=2.2", "\\sqrt5\\approx2.2"]],
+    "RPI-E3-F24-Q11": [["the 1 km difference is rounding.", "the calculated height is about 271.18 km, so 272 km is a nearest-choice answer only."]],
+    "RPI-E1-S17-Q11": [["28.3^2", "800"], ["40\\cos45^\\circ=28.3","40\\cos45^\\circ=20\\sqrt2\\approx28.3"]],
+    "RPI-E1-S17-Q12": [["28.3^2", "800"], ["40\\cos45^\\circ=28.3","40\\cos45^\\circ=20\\sqrt2\\approx28.3"]],
+    "RPI-E1-F17-Q15": [["63.8(9.8+2.50)=784", "(625/9.8)(9.8+2.50)\\approx784"]],
+    "RPI-E2-F17-Q11": [["0.185}=325", "0.1849}\\approx325"]],
+    "RPI-E2-F17-Q20": [["2(2.11)", "2(12/5.7)"], ["=\\frac{4.21}{0.25}=17", "\\approx16.84\\approx17"]],
+    "RPI-E2-F17-Q21": [["311.3}{31.77+400.0}=0.7211", "311.346}{31.77+400.0}\\approx0.7211"]],
+    "RPI-E3-F17-Q5": [["{0.0358}=55.8", "{0.100/3+0.0025}\\approx55.8"]],
+    "RPI-E3-F17-Q25": [["{158}{20.0}=7.91", "{\\sqrt{25000}}{20.0}\\approx7.91"]],
+    "RPI-E2-S18-Q15": [["-55+52.0", "-55+51.96"]],
+    "RPI-E1-F18-Q13": [["4.00(1.41)=5.66", "4.00(8\\sqrt3/9.8)\\approx5.66"]],
+    "RPI-E1-F18-Q22": [["220(9.8)(0.423)=911", "220(9.8)\\sin25^\\circ\\approx911"]],
+    "RPI-E1-S19-Q9": [["(2.73)^2=36", "(60/22)^2\\approx36.45\\approx36"]],
+    "RPI-E1-S19-Q16": [["\\frac{39.2-14.7-10.2}{3.00+4.00}=\\frac{14.3}{7.00}=2.05", "\\frac{39.2-14.7-5.88\\sqrt3}{7.00}\\approx2.04508\\approx2.05"]],
+    "RPI-E1-S19-Q20": [["12.6^2}{1.0}=39.5", "(4\\pi)^2}{1.0}\\approx39.5"]],
+    "RPI-E1-F19-Q11": [["17.6", "17.6424"], ["28.1", "28.1244"], ["24.5", "24.4019"], ["=4.29", "\\approx4.29"]],
+    "RPI-E1-F19-Q23": [["160(8.00)(0.866)=1109", "640\\sqrt3\\approx1108.51"], ["=65$", "=65.1$"], ["65-1109=-1044", "65.1-640\\sqrt3\\approx-1043.41"]],
+    "RPI-E2-F19-Q22": [["12.0(2.72)=32.7", "12.0(49/18)\\approx32.7"]],
+    "RPI-E2-F19-Q24": [["9.8(3.46)}=5.83", "19.6\\sqrt3}\\approx5.83"], ["{5.83}{0.600}=9.71", "{\\sqrt{19.6\\sqrt3}}{0.600}\\approx9.71"]],
+    "RPI-E3-F19-Q8": [["998=199.5", "998.2944\\approx199.5"], ["{798}{98.0}=8.15", "{1250\\sin53^\\circ-199.5}{98.0}\\approx8.15"]],
+    "RPI-E3-F19-Q20": [["0.0479(28.1)^2=37.9", "(0.115/2.40)(37.0\\cdot0.760)^2\\approx37.9"]],
+    "RPI-E1-S20-Q13": [["=\\frac{17.32+18.42}{9.8}=3.64", "\\approx3.647"], ["choice (E).", "closest to 3.64 s, choice (E)."]],
+    "RPI-E1-S20-Q20": [["=\\frac{26.0-10.5}{34}=\\frac{15.5}{34}=0.45", "=\\frac{15\\sqrt3-10.5}{34}\\approx0.4553"], ["choice (C).", "closest to 0.45, choice (C)."]],
+    "RPI-PF-Q25": [["The speed is", "Speed is positive. For signed velocity, set the phase derivative to zero, so $1/T+v_x/\\lambda=0$ and"], ["v=\\frac\\lambda T=\\frac{90}{0.87}=103", "v_x=-\\frac\\lambda T=-\\frac{90}{0.87}\\approx-103"]],
+    "RPI-PF-Q29": [["14(9.8-6.32)=48.8", "14(9.8)(32/90)\\approx48.8"]],
+    "RPI-E1-F24-Q17": [["\\frac{27.1-14.7-10.2}{3.00+2.77}=\\frac{2.27}{5.77}=0.392", "\\frac{27.146-14.7-5.88\\sqrt3}{5.77}\\approx0.39195\\approx0.392"]],
+    "RPI-E2-F24-Q9": [["6512", "6513"], ["480}=13.6", "480}\\approx13.6"]],
+    "RPI-E3-S25-Q10": [["1.357", "1.35647"]]
+  };
   function ingest(html) {
     const mark="window.BANK=", pos=html.indexOf(mark);
     if(pos<0) throw Error("Bank unavailable");
@@ -46,6 +78,11 @@ window.PhysicsFinals = (() => {
     const prepared=entries.map(p=>{
       const q=questions.get(p.id), g=groups.get(q.group);
       if(q.answer.toUpperCase()!==p.answer[0] || q.choices.map(c=>c.letter).join("").toUpperCase()!==p.options.join("") || !g || !q.stem.length || !q.explain) throw Error("Exam changed");
+      for(const [before,after] of corrections[p.id]||[])q.explain=q.explain.replaceAll(before,()=>after);
+      if(p.id==="RPI-E1-F17-Q16"){
+        q.hint="Identify the body exerting each force and the body it acts on. The ideal lower rope has zero net force.";
+        q.explain="The exam intends (E). The lower rope pulls down on the upper mass and up on the lower mass. The pulls are equal in magnitude because the ideal rope is massless.\nStrictly, no listed pair is a Newton’s third-law pair. The partner of each rope-on-mass force is the force of that same mass on the rope. Equal and opposite forces need not be an action–reaction pair.";
+      }
       return {q,g,hint:q.hint,solution:"Answer "+p.answer[0]+" · "+q.explain};
     });
     entries.forEach((p,i)=>Object.assign(p,prepared[i]));

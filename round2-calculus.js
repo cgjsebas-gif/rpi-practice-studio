@@ -7,7 +7,7 @@
     for(const row of data)fn(...row);
   };
   const integral=(h,title,formula,key,hint,step,trap)=>
-    math(h,title,"Evaluate $"+formula+"$.",key,hint,step+"|The exact value is $"+key.replaceAll("*","\\cdot ").replaceAll("pi","\\pi ").replaceAll("ln","\\ln ").replaceAll("exp","\\exp ")+"$.",trap);
+    math(h,title,"Evaluate $"+formula+"$.",key,hint,step+"|The exact value is $"+key.replace(/\^\(([^()]*)\)/g,"^{$1}").replaceAll("*","\\cdot ").replaceAll("pi","\\pi ").replaceAll("ln","\\ln ").replaceAll("exp","\\exp ")+"$.",trap);
   const part=(...args)=>integral("parts",...args);
   cases("parts",[[2,3],[3,2],[4,5],[5,4]],(a,b)=>{
     const k=a+1;

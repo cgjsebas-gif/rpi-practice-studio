@@ -62,6 +62,37 @@ window.OrganicFinals = (() => {
       };
     });
   
+  // Keep the original imports intact. Supply missing details from cropped scans
+  // and identify the one case where the studio disagrees with the marked key.
+  for (const p of questions) {
+    switch (p.id) {
+      case "org-f3-Q8":
+        p.prompt="Propose reagents to convert CH₃CH(OH)CH(CH₃)CH₂CH₃ (3-methylpentan-2-ol) into CH₃CH₂C(CH₃)(OCH₃)CH₂CH₃ by substitution with rearrangement. Show the mechanism with curved arrows and determine whether the product is chiral.";
+        p.hint="Number from the end closest to OH. Compare the carbocation formed on ionization with the one accessible by a single shift.";
+        p.setup="Trace the six original carbons separately from the methyl group supplied by methanol.";
+        p.solution=p.source+" · Studio correction\n1. Use excess CH₃OH and catalytic acid (H₃O⁺). Protonate the alcohol oxygen. Move the C2–O bonding pair onto oxygen to expel water, leaving a secondary cation at C2.\n2. Move the adjacent C3–H bonding pair toward C2. This 1,2-hydride shift puts the positive charge on tertiary C3.\n3. A methanol oxygen lone pair attacks C3. Another methanol removes the proton from the oxonium ion, returning the O–H pair to oxygen and regenerating acid.\n4. The product is CH₃CH₂C(CH₃)(OCH₃)CH₂CH₃, 3-methoxy-3-methylpentane. C3 bears two identical ethyl groups. Both faces give the same achiral ether. The original key’s racemic label is incorrect.";
+        p.keyScan=null;
+        p.rubric=["Protonate OH and show water departing.","Show hydride migration before methanol attack and deprotonation.","Identify both ethyl groups and explain why there is no enantiomeric pair."];
+        break;
+      case "org-f3-Q3":
+        p.prompt=p.prompt.replace("For c–e draw the major products with stereochemistry.", "Draw the substitution products for (c) by SN2 and (d) by SN1, including stereochemistry. For (e) draw the major alkene.");
+        p.prompt+=" In (e) read the tosylate as (CH₃)₂CH–C(CH₃)₂–OTs. In (g) the partially cropped leaving group is Br.";
+        p.solution+="\n(a) The tertiary bromide ionizes in ethanol. Expect SN1 with competing E1. (b) HS⁻ attacks the primary allylic chloride by SN2 in polar aprotic DMSO.\n(c) Backside attack by methoxide inverts C2 to give 2-methoxybutane. Methoxide is also a strong base, so E2 competes. The prompt specifies the substitution channel because the reagents alone do not establish that substitution dominates.\n(d) The tertiary iodide gives a planar carbocation. Methanol attacks from either face and deprotonation gives both enantiomers of 3-methoxy-3-methylhexane.\n(e) Bulky tert-butoxide preferentially removes an accessible methyl proton, giving CH₂=C(CH₃)CH(CH₃)₂. The terminal double bond has no E/Z designation.\n(f) Loss of chloride gives a benzylic cation. Elimination toward the ethyl group favors the more substituted conjugated alkene, predominantly (E)-2-phenylbut-2-ene.\n(g) The ring junction has no β hydrogen. Rotate the other β carbon to put its H anti to Br. Concerted E2 places ethyl and 1-methylcyclopentyl on the same side, giving the Z alkene.";
+        break;
+      case "org-f3-Q6":
+        p.solution+="\nOne route is F → B → A. Deprotonate acetylene with NaNH₂ and alkylate once with BrCH₂CH₂–cyclobutyl. Lindlar reduction gives CH₂=CHCH₂CH₂–cyclobutyl. Reductive ozonolysis (O₃, then Me₂S) yields cyclobutyl–CH₂CH₂CHO and formaldehyde. Count the terminal carbon in the coproduct.";
+        break;
+      case "org-f2-Q5":
+        p.solution+="\n(a) Split both double bonds and put one carbonyl at each end of each cut. The carbon bearing H gives the aldehyde in OHC–CH₂–CH₂–CO–(CH₂)₄–CO–CO–CH₃.\n(b) Reconnect the two carbonyl carbons with a double bond after removing their oxygens. The five-membered ring remains intact. The new six-membered ring shares an edge with it and carries a methyl on the nonjunction alkene carbon (SMILES CC1=C2CCCC2CCC1).";
+        break;
+      case "org-f2-M17":
+        p.prompt+=" Predict formal connectivity assuming both acetylide alkylations go to completion.";
+        p.solution+="\nEach deprotonation creates an acetylide that displaces Br at the carbon bearing it. The two substituents end up on opposite ends of the triple bond. The second bromide is neopentyl. Branching next to the reacting carbon severely obstructs backside attack, so this formal answer is a poor preparative route. Its adjacent quaternary carbon also lacks a β hydrogen for E2.";
+        break;
+      default: continue;
+    }
+    p.clarify=p.prompt+" Expand the image for small labels.";
+  }
   bank.push(...questions);
   function panel(course){
     if(course!==subject && course!=="All")return "";
