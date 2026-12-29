@@ -2,6 +2,11 @@
 // Each row stores its answer beside the reasoning, independent of option order.
 (()=>{
   const sources={
+    techniques:"MIT OCW 18.01SC · https://ocw.mit.edu/courses/18-01sc-single-variable-calculus-fall-2010/pages/unit-4-techniques-of-integration/",
+    series:"OpenStax Calculus via LibreTexts · https://math.libretexts.org/Bookshelves/Calculus/Exercises_%28Calculus%29/Exercises%3A_Calculus_%28OpenStax%29/09.E%3A_Sequences_and_Series_%28Exercises%29",
+    structure:"MIT OCW 5.13 · https://ocw.mit.edu/courses/5-13-organic-chemistry-ii-fall-2006/pages/lecture-notes/",
+    synthesis:"City College of New York CHEM 26300 · https://www.ccny.cuny.edu/chemistry/syllabus-26300",
+    spatial:"MIT OCW 18.02SC · https://ocw.mit.edu/courses/18-02sc-multivariable-calculus-fall-2010/",
     calc:"Paul’s Online Math Notes · https://tutorial.math.lamar.edu/Problems/CalcII/CalcII.aspx",
     multi:"MIT OCW 18.02SC · https://ocw.mit.edu/courses/18-02sc-multivariable-calculus-fall-2010/pages/2.-partial-derivatives/",
     org:"MIT OCW 5.13 exams · https://ocw.mit.edu/courses/5-13-organic-chemistry-ii-fall-2003/pages/exams/",
@@ -15,8 +20,11 @@
       const n=counts[key]=(counts[key]||0)+1;
       const calc=hub.course==="Calculus II",courseCode=calc?"MATH 1020":"CHEM 2260";
       const id=hub.id+"-"+series+"-"+String(n).padStart(2,"0");
-      const sourceTag=courseCode+" · Original practice · "+(series==="campus"?"University set":"Practice round 2");
-      const ref=calc?(["vectors","partials"].includes(key)?"multi":"calc"):
+      const sourceTag=courseCode+" · Original practice · "+(series==="round3"?"Practice round 3":series==="campus"?"University set":"Practice round 2");
+      const round3=calc
+        ? ["vectors","partials"].includes(key)?"spatial":["power","alternating","comparison","taylor"].includes(key)?"series":"techniques"
+        : ["spectra","carbonyl","acyl","amines","conjugate","enolate"].includes(key)?"structure":"synthesis";
+      const ref=series==="round3"?round3:calc?(["vectors","partials"].includes(key)?"multi":"calc"):
         key==="carbonyl"?"addition":["conjugate","enolate"].includes(key)?"condensation":"org";
       const steps=reason.split("|"),solution=steps.map((s,i)=>i+1+". "+s).join("\n")+"\nTrap check — "+trap;
       const challenge=task.path||task.products?.length>1||n>=(series==="campus"?8:14);
