@@ -159,6 +159,10 @@ window.StudioMotion = (() => {
       away.transform = "translate("+x+"px,"+y+"px) rotate("+tilt+"deg) scale("+scale+")";
     }
     const travel = dialog.animate(exiting ? [rest,away] : [away,rest],timing);
+    if(full&&v.world){
+      const quiet=window.Arcade?.flightSound?.(kind,exiting?-1:1,timing.duration/1000,{world:v.world});
+      if(quiet)travel.finished.then(quiet,quiet);
+    }
     v.animations = [travel];
     if (full && picture) {
       v.animations.push(picture.animate({transform:exiting ? [pose,art] : [art,pose]},timing));

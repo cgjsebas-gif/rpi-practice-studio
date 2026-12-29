@@ -81,15 +81,21 @@ window.Arcade=(()=>{
     activePass?.();
     activePass=null;
   }
-  function flightSound(kind,direction,seconds){
+  function flightSound(kind,direction,seconds,survey){
     silenceFlight();
     if(!prefs?.audio||effective()!=="full"||document.hidden||!window.AudioContext)return;
     try{
       ctx??=new AudioContext();
       if(ctx.state==="suspended")ctx.resume().catch(()=>{});
       const source=ctx.createBufferSource(),volume=ctx.createGain();
-      source.buffer=flightBuffer(kind,seconds);
+      const offset=survey?.offset||0;
+      if(survey&&!window.SurveyAudio)return;
+      source.buffer=survey?SurveyAudio.buffer(ctx,kind,survey.world,direction<0,seconds):flightBuffer(kind,seconds);
       const now=ctx.currentTime;
+      if(offset){
+        volume.gain.setValueAtTime(0,now);
+        volume.gain.linearRampToValueAtTime(1,now+.015);
+      }
       source.connect(volume);
       if(kind==="sector"&&ctx.createStereoPanner){
         const pan=ctx.createStereoPanner();
@@ -100,7 +106,9 @@ window.Arcade=(()=>{
       }else volume.connect(ctx.destination);
       const stop=()=>{
         const at=ctx.currentTime;
-        volume.gain.setValueAtTime(1,at);
+        const level=volume.gain.value;
+        volume.gain.cancelScheduledValues(at);
+        volume.gain.setValueAtTime(level,at);
         volume.gain.linearRampToValueAtTime(0,at+.025);
         source.stop(at+.03);
       };
@@ -109,8 +117,9 @@ window.Arcade=(()=>{
         volume.disconnect();
         if(activePass===stop)activePass=null;
       };
-      source.start(now);
+      source.start(now,offset);
       activePass=stop;
+      return ()=>{if(activePass===stop)silenceFlight()};
     }catch{/* Sound must never interrupt navigation. */}
   }
   document.addEventListener("click",e=>{
@@ -118,7 +127,9 @@ window.Arcade=(()=>{
     if(!button||!prefs?.audio)return;
     const action=button.getAttribute("onclick");
     const page=document.getElementById("app")?.dataset.route;
-    const flight=(action==="go('orbitarium')"&&page!=="orbitarium")||
+    const survey=button.matches("#orbit-dialog[data-flight] .dialog-top button,.station-card")||
+      /^(?:Orbitarium\.(?:open|openMoon|inspectCenter|lecture)|SkillStudio\.openSatellite)\(/.test(action||"");
+    const flight=survey||(action==="go('orbitarium')"&&page!=="orbitarium")||
       (action==="go('home')"&&page==="orbitarium")||
       action?.startsWith("Orbitarium.page(");
     if(!flight){tone(395,.035);return;}

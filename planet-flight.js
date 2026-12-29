@@ -132,21 +132,27 @@ window.PlanetFlight = (() => {
       g.clearRect(0,0,W,H);
       paint(t,now,onScreen?source.x*ratio:W/2,onScreen?source.y*ratio:H/2,onScreen?source.width*ratio/2:10);
     }
-    let progress=returning?1:0, id, last=-100, done=false, resolve;
+    let progress=returning?1:0, id, last=-100, done=false, resolve, quiet;
     const finished=new Promise(r=>{resolve=r});
     function cancel(){
       if(done)return;
-      done=true;cancelAnimationFrame(id);
+      done=true;cancelAnimationFrame(id);quiet?.();
       view.remove();title.remove();delete dialog.dataset.voyage;dialog.removeAttribute("data-in-space");resolve();
     }
     function run(out){
       returning=out;
       cancelAnimationFrame(id);
-      const from=progress,start=performance.now();
+      const from=progress,ms=out?1850:2100;
+      quiet?.();
+      // Escape during descent uses only the remaining arc of the departure.
+      if(!out||from>.025)quiet=window.Arcade?.flightSound?.(v.kind,out?-1:1,ms/1000,{
+        world,offset:out?(1-from)*ms/1000:0
+      });
+      const start=performance.now();
       function tick(now){
         if(done)return;
         if(!dialog.open || !dialog.isConnected || document.hidden){cancel();return}
-        const dt=(now-start)/(out?1850:2100);
+        const dt=(now-start)/ms;
         progress=out?Math.max(0,from-dt):Math.min(1,from+dt);
         if(progress===(out?0:1)){cancel();return}
         if(now-last>=30){draw(progress,now);last=now}
