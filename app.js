@@ -1249,7 +1249,7 @@ function bootStudio() {
     render();
   }
   function browseEngineeringSet(code,index){
-    const match=bank.find(p=>p.courseCode===code && p.sourceTag?.endsWith(index===8?"Practice round 3":index===7?"Practice round 2":index===6?"University set":index===5?"Advanced calculus":index===4?"Advanced reactions":index===3?"Product and mechanism pairs":"Engineering set "+index));
+    const match=bank.find(p=>p.courseCode===code && p.sourceTag?.endsWith(index===9?"Practice round 4":index===8?"Practice round 3":index===7?"Practice round 2":index===6?"University set":index===5?"Advanced calculus":index===4?"Advanced reactions":index===3?"Product and mechanism pairs":"Engineering set "+index));
     if(!match)return;
     changeCourse(match.subject,true);
     state.filters.source=match.sourceTag;
@@ -1260,6 +1260,17 @@ function bootStudio() {
     <div class="actions">${courses.map(c=>`<button type="button" onclick="changeCourse('${esc(c)}',true);go('library')">${esc(c)} · ${bank.filter(p=>p.subject===c).length}</button>`).join("")}</div>
     <section class="panel"><h3>University practice sets</h3>
     <p>Original problems modeled on open courses and question banks. These are separate from past exams.</p>
+    <div class="actions">${[...StudioCourses.catalog.values()].map(({name,code})=>{
+      const count=bank.filter(p=>p.courseCode===code && p.sourceTag?.endsWith("Practice round 4")).length;
+      return count?`<button type="button" onclick="browseEngineeringSet('${esc(code)}',9)">${esc(name)} · Practice round 4 · ${count}</button>`:"";
+    }).join("")}</div>
+    <details><summary>Round 4 source materials</summary>
+    <p class="small">Original variations on university problem types. Open a reference to compare techniques and exam formats.</p>
+    <ul>${[...new Set(bank.filter(p=>p.id.includes("-round4-")).map(p=>p.source.split(" — ").pop()))].map(item=>{
+      const [label,url]=item.split(" · ");
+      const topic=bank.find(p=>p.id.includes("-round4-")&&p.source.endsWith(item)).topic;
+      return `<li><a href="${esc(url)}" target="_blank" rel="noopener">${esc(label)} · ${esc(topic)}</a></li>`;
+    }).join("")}</ul></details>
     <div class="actions">${[...StudioCourses.catalog.values()].map(({name,code})=>{
       const count=bank.filter(p=>p.courseCode===code && p.sourceTag?.endsWith("Practice round 3")).length;
       return count?`<button type="button" onclick="browseEngineeringSet('${esc(code)}',8)">${esc(name)} · Practice round 3 · ${count}</button>`:"";

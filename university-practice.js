@@ -2,6 +2,12 @@
 // Each row stores its answer beside the reasoning, independent of option order.
 (()=>{
   const sources={
+    mit4:"MIT 18.01SC · https://ocw.mit.edu/courses/18-01sc-single-variable-calculus-fall-2010/resources/mit18_01sc_pset4prb-3/",
+    mit3:"MIT 18.01SC · https://ocw.mit.edu/courses/18-01sc-single-variable-calculus-fall-2010/resources/mit18_01sc_pset3prb/",
+    vectorSet:"MIT 18.02SC · https://ocw.mit.edu/courses/18-02sc-multivariable-calculus-fall-2010/2ea35c7ab33c5c143ae8f60f949588f2_MIT18_02SC_pset1.pdf",
+    powerSet:"OpenStax via LibreTexts · https://math.libretexts.org/Bookshelves/Calculus/Exercises_%28Calculus%29/Exercises%3A_Calculus_%28OpenStax%29/10.E%3A_Power_Series_%28Exercises%29",
+    benzene:"OpenStax · https://openstax.org/books/organic-chemistry/pages/16-additional-problems",
+    calgary:"University of Calgary CHEM 353 · https://www.chem.ucalgary.ca/courses/353/exams/3513/353w00/353fin00.pdf",
     techniques:"MIT OCW 18.01SC · https://ocw.mit.edu/courses/18-01sc-single-variable-calculus-fall-2010/pages/unit-4-techniques-of-integration/",
     series:"OpenStax Calculus via LibreTexts · https://math.libretexts.org/Bookshelves/Calculus/Exercises_%28Calculus%29/Exercises%3A_Calculus_%28OpenStax%29/09.E%3A_Sequences_and_Series_%28Exercises%29",
     structure:"MIT OCW 5.13 · https://ocw.mit.edu/courses/5-13-organic-chemistry-ii-fall-2006/pages/lecture-notes/",
@@ -13,6 +19,12 @@
     addition:"OpenStax Organic Chemistry · https://openstax.org/books/organic-chemistry/pages/19-additional-problems",
     condensation:"OpenStax Organic Chemistry · https://openstax.org/books/organic-chemistry/pages/23-additional-problems"
   };
+  const round4Refs={
+    parts:"mit4",trig:"mit4",fractions:"mit4",improper:"calc",volume:"mit3",polar:"mit4",
+    comparison:"series",alternating:"series",power:"powerSet",taylor:"powerSet",vectors:"vectorSet",partials:"multi",
+    diels:"calgary",aromatic:"calgary",eas:"benzene",nas:"benzene",carbonyl:"addition",acyl:"org",
+    enolate:"condensation",conjugate:"condensation",amines:"calgary",spectra:"org"
+  };
   function createBank(series){
     const counts={};
     function add(key,title,prompt,hint,reason,trap,task){
@@ -20,11 +32,11 @@
       const n=counts[key]=(counts[key]||0)+1;
       const calc=hub.course==="Calculus II",courseCode=calc?"MATH 1020":"CHEM 2260";
       const id=hub.id+"-"+series+"-"+String(n).padStart(2,"0");
-      const sourceTag=courseCode+" · Original practice · "+(series==="round3"?"Practice round 3":series==="campus"?"University set":"Practice round 2");
+      const sourceTag=courseCode+" · Original practice · "+(series==="round4"?"Practice round 4":series==="round3"?"Practice round 3":series==="campus"?"University set":"Practice round 2");
       const round3=calc
         ? ["vectors","partials"].includes(key)?"spatial":["power","alternating","comparison","taylor"].includes(key)?"series":"techniques"
         : ["spectra","carbonyl","acyl","amines","conjugate","enolate"].includes(key)?"structure":"synthesis";
-      const ref=series==="round3"?round3:calc?(["vectors","partials"].includes(key)?"multi":"calc"):
+      const ref=series==="round4"?round4Refs[key]:series==="round3"?round3:calc?(["vectors","partials"].includes(key)?"multi":"calc"):
         key==="carbonyl"?"addition":["conjugate","enolate"].includes(key)?"condensation":"org";
       const steps=reason.split("|"),solution=steps.map((s,i)=>i+1+". "+s).join("\n")+"\nTrap check — "+trap;
       const challenge=task.path||task.products?.length>1||n>=(series==="campus"?8:14);
