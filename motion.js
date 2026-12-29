@@ -7,7 +7,7 @@ window.StudioMotion = (() => {
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const mode = () => root.dataset.fx === "off" ? "off" : reduced.matches ? "minimal" : root.dataset.fx;
   let previousPage, departure, previous, lastFeedback, origin, launch, timer, frame, gate;
-  let counters = [], dailyGoal;
+  let counters = [], dailyGoal, stopCourseSound;
   const layers = [];
   function layer(parent, name) {
     const el = document.createElement("span");
@@ -18,6 +18,8 @@ window.StudioMotion = (() => {
     return el;
   }
   function cancel() {
+    stopCourseSound?.();
+    stopCourseSound = null;
     clearTimeout(timer);
     cancelAnimationFrame(frame);
 
@@ -243,6 +245,7 @@ window.StudioMotion = (() => {
     scene.style.setProperty("--start-y",rect.top+rect.height/2-innerHeight*.43+"px");
     scene.style.setProperty("--start-scale",rect.width/width);
     window.Arcade.courseScene(scene,name);
+    stopCourseSound = window.Arcade.flightSound?.("course",1,flightTime/1000,{world:{name}});
     const label=layer(scene,"arrival-label");
     const badge=document.createElement("b");
     badge.textContent=code;

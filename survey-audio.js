@@ -21,7 +21,7 @@ window.SurveyAudio=(()=>{
     return x*x*(3-2*x);
   }
   function buffer(ctx,kind,world,out,seconds){
-    const variant=kind==="planet"?world.src.slice(6,-4):kind==="center"?world.type:
+    const variant=kind==="course"?world.name:kind==="planet"?world.src.slice(6,-4):kind==="center"?world.type:
       kind==="moon"?world.index:kind==="station"?world.index%5:0;
     const key=[kind,variant,out,seconds].join("/");
     if(cache.has(key))return cache.get(key);
@@ -47,6 +47,50 @@ window.SurveyAudio=(()=>{
       const pulse=(cycles,offset=0)=>Math.max(0,sin(tau*(t*cycles+offset)))**8;
       let v=0;
       switch(kind){
+        case "course":{
+          // Follow the planet centering, atmospheric dive and horizon flash.
+          const lock=smooth(t/.28),dive=smooth((t-.28)/.32);
+          const flare=smooth((t-.45)/.14)*(1-smooth((t-.59)/.15));
+          const land=smooth((t-.54)/.12);
+          switch(variant){
+            case "Calculus I":{ // Ice rings refracting into a high, airy glissando
+              const f=235+106*lock+382*dive-276*land;
+              v=.029*wave(f)*(.7+.3*pass)+.014*overtone(2.01*f)*lock
+                +.012*glint(3*f)*flare+.044*wind*(.35*pass+flare);
+              break;
+            }
+            case "Physics I":{ // Thruster ignition, Doppler drop and volcanic rumble
+              const engine=102+96*lock-132*smooth((t-.39)/.25);
+              v=.046*wave(engine+4*sin(81*s))+.017*overtone(engine*1.51)
+                +.19*lo*pass+.053*wind*(flare+.35*land*pulse(18));
+              break;
+            }
+            case "Organic Chemistry I":{ // Rounded bubbles breaking through leafy static
+              const ripple=4*t+3*t*t;
+              const pop=Math.max(0,sin(tau*ripple));
+              v=.024*wave(153+86*dive+17*sin(9*s))
+                +.042*pop**4*overtone(375+295*pop+184*dive)
+                +.043*wind*(.3*pass+flare+.32*land*pulse(12));
+              break;
+            }
+            case "Calculus II":{ // Accelerating sine ripples with a trailing second wave
+              const phase=tau*(2*t+6*t*t);
+              const f=180+245*dive-93*land;
+              v=.032*wave(f+64*sin(phase))+.019*overtone(1.5*f+83*sin(phase-1.4))*lock
+                +.016*glint(2*f+128*sin(phase-2.8))*pass+.029*wind*flare;
+              break;
+            }
+            case "Organic Chemistry II":{ // Twin crystal resonances meet at a bond snap
+              const f=443+157*lock+165*dive;
+              const strike=Math.exp(-Math.abs(t-.59)*110);
+              v=.021*wave(f)+.02*overtone(f+5+120*(1-dive))*lock
+                +.019*glint(2.63*f)*(.22*pass+flare+.52*land)
+                +wind*(.085*strike+.017*pass);
+              break;
+            }
+          }
+          break;
+        }
         case "planet":{
           // The wind peaks just before the surface fills the frame.
           const body=wave(base*(1.65-.89*near+.12*pass));

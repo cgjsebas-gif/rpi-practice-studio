@@ -129,7 +129,7 @@ window.Arcade=(()=>{
     const page=document.getElementById("app")?.dataset.route;
     const survey=button.matches("#orbit-dialog[data-flight] .dialog-top button,.station-card")||
       /^(?:Orbitarium\.(?:open|openMoon|inspectCenter|lecture)|SkillStudio\.openSatellite)\(/.test(action||"");
-    const flight=survey||(action==="go('orbitarium')"&&page!=="orbitarium")||
+    const flight=button.matches(".course-card")||survey||(action==="go('orbitarium')"&&page!=="orbitarium")||
       (action==="go('home')"&&page==="orbitarium")||
       action?.startsWith("Orbitarium.page(");
     if(!flight){tone(395,.035);return;}

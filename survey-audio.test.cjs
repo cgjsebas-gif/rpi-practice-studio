@@ -9,7 +9,7 @@ const ctx={createBuffer(channels,n,rate){
 }};
 let count=0;
 function check(kind,world){
-  const clips=[false,true].map(out=>{
+  const clips=(kind==="course"?[false]:[false,true]).map(out=>{
     const seconds=out?1.85:2.1;
     const clip=window.SurveyAudio.buffer(ctx,kind,world,out,seconds);
     assert.equal(clip.duration,seconds);
@@ -25,6 +25,7 @@ function check(kind,world){
     count++;
     return data;
   });
+  if(kind==="course")return clips[0];
   assert.notDeepEqual(clips[0].slice(0,5000),clips[1].slice(0,5000));
 }
 for(const name of "ice lava forest cloud brass desert ocean rift mycelia aurelia kuro vitro ferrum rosa zephyr vectra".split(" "))check("planet",{src:"world-"+name+".png"});
@@ -32,4 +33,10 @@ for(const type of "blackhole binary quasar pulsar sun nebula red rift".split(" "
 for(let index=0;index<6;index++)check("moon",{index});
 for(let index=0;index<5;index++)check("station",{index});
 for(const kind of ["star","asteroid","comet","pulsar"])check(kind,{});
-console.log("PASS",count,"approach and departure effects");
+const launches=[];
+for(const name of ["Calculus I","Physics I","Organic Chemistry I","Calculus II","Organic Chemistry II"]){
+  const samples=check("course",{name});
+  for(const other of launches)assert.notDeepEqual(samples,other);
+  launches.push(samples);
+}
+console.log("PASS",count,"flight effects");
