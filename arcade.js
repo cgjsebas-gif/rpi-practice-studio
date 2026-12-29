@@ -40,8 +40,95 @@ window.Arcade=(()=>{
       osc.start(now);osc.stop(now+length);
     }catch{/* Audio is optional. */}
   }
+  // A short, locally synthesized engine pass. Cache the mono samples and
+  // pan at playback so reversing a jump never regenerates the same sound.
+  const passes=new Map();
+  let activePass;
+  function flightBuffer(kind,seconds){
+    const key=kind+seconds;
+    if(passes.has(key))return passes.get(key);
+    const rate=24000,buffer=ctx.createBuffer(1,Math.round(rate*seconds),rate);
+    const samples=buffer.getChannelData(0),tau=2*Math.PI;
+    const entry=kind==="entry",back=kind==="return",sector=kind==="sector";
+    const ramp=(x,a,b)=>{
+      const u=Math.max(0,Math.min(1,(x-a)/(b-a)));
+      return u*u*(3-2*u);
+    };
+    let low=0,high=0,engine=0,whine=0,arrival=0;
+    for(let i=0;i<samples.length;i++){
+      const t=i/samples.length;
+      // The streaks reach full speed at 43% and recede from 58%.
+      const warp=ramp(t,.06,.43)*(1-ramp(t,.58,.96));
+      // A sector pass sweeps past the listener at the tunnel midpoint.
+      const pitch=sector?1-ramp(t,.34,.65):back?1-t:t;
+      const rush=Math.random()*2-1;
+      high+=(rush-high)*(.06+.58*warp);
+      low+=(high-low)*.045;
+      engine+=tau/rate*((entry?58:94)+48*pitch+(entry?72:110)*warp);
+      whine+=tau/rate*(185+365*pitch+warp*(entry?175:390));
+      arrival+=tau/rate*((back?460:entry?710:590)-230*ramp(t,.76,.98));
+      const thrust=Math.sin(engine)+.28*Math.sin(2*engine);
+      const air=(high-low)*(sector ? .026+.076*warp**4 : .032+.038*warp);
+      const lock=ramp(t,.765,.795)*(1-ramp(t,.795,.985));
+      samples[i]=ramp(t,0,.11)*(1-ramp(t,.78,1))*(
+        (entry ? .031 : .019)*thrust*(1-.65*warp)+air+
+        (sector ? .019 : .010)*Math.sin(whine)*warp)+.017*lock*Math.sin(arrival);
+    }
+    passes.set(key,buffer);
+    return buffer;
+  }
+  function silenceFlight(){
+    activePass?.();
+    activePass=null;
+  }
+  function flightSound(kind,direction,seconds){
+    silenceFlight();
+    if(!prefs?.audio||effective()!=="full"||document.hidden||!window.AudioContext)return;
+    try{
+      ctx??=new AudioContext();
+      if(ctx.state==="suspended")ctx.resume().catch(()=>{});
+      const source=ctx.createBufferSource(),volume=ctx.createGain();
+      source.buffer=flightBuffer(kind,seconds);
+      const now=ctx.currentTime;
+      source.connect(volume);
+      if(kind==="sector"&&ctx.createStereoPanner){
+        const pan=ctx.createStereoPanner();
+        pan.pan.setValueAtTime(-.72*direction,now);
+        pan.pan.linearRampToValueAtTime(.72*direction,now+seconds*.74);
+        pan.pan.linearRampToValueAtTime(0,now+seconds);
+        volume.connect(pan).connect(ctx.destination);
+      }else volume.connect(ctx.destination);
+      const stop=()=>{
+        const at=ctx.currentTime;
+        volume.gain.setValueAtTime(1,at);
+        volume.gain.linearRampToValueAtTime(0,at+.025);
+        source.stop(at+.03);
+      };
+      source.onended=()=>{
+        source.disconnect();
+        volume.disconnect();
+        if(activePass===stop)activePass=null;
+      };
+      source.start(now);
+      activePass=stop;
+    }catch{/* Sound must never interrupt navigation. */}
+  }
   document.addEventListener("click",e=>{
-    if(e.target.closest?.("button:not([disabled]):not([type=submit])"))tone(395,.035);
+    const button=e.target.closest?.("button:not([disabled]):not([type=submit])");
+    if(!button||!prefs?.audio)return;
+    const action=button.getAttribute("onclick");
+    const page=document.getElementById("app")?.dataset.route;
+    const flight=(action==="go('orbitarium')"&&page!=="orbitarium")||
+      (action==="go('home')"&&page==="orbitarium")||
+      action?.startsWith("Orbitarium.page(");
+    if(!flight){tone(395,.035);return;}
+    // Unlock the context during the user gesture, before hash navigation.
+    if(effective()==="full"&&window.AudioContext){
+      try{
+        ctx??=new AudioContext();
+        if(ctx.state==="suspended")ctx.resume().catch(()=>{});
+      }catch{/* Audio is optional. */}
+    }
   },true);
   window.addEventListener("study:rewards",()=>{
     const streak=window.StudyConsistency?.snapshot?.();
@@ -274,5 +361,5 @@ window.Arcade=(()=>{
       if(i>=0&&$(".page-head"))$(".page-head").prepend(icon(i));
     }
   }
-  return {mount,apply,color,feedback,courseScene};
+  return {mount,apply,color,feedback,courseScene,flightSound,silenceFlight};
 })();

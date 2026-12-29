@@ -304,7 +304,10 @@ window.StudioMotion = (() => {
     } else if (page === "library") stagger(".problem-row,.topic-card",25,100);
     else if (page === "progress" || page === "coverage") countUp();
     else if (page === "assignments" || page === "skills") stagger(".assignment-card,.skill-item,.skill-satellite-grid > *",30,120);
-    else if (page === "orbitarium") warp();
+    else if (page === "orbitarium") {
+      if (!first) window.Arcade?.flightSound?.("entry",1,.30);
+      warp();
+    }
     app.dataset.motion = effect;
     timer = setTimeout(cancel, effect === "launch" ? flightTime : ["reference","bookmarks"].includes(page) ? 1210 : 340);
   }

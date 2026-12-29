@@ -7,7 +7,7 @@ window.SectorFlight = (() => {
     return u*u*(3-2*u);
   }
   let stop;
-  function cancel() { stop?.(); }
+  function cancel() { stop?.(); window.Arcade?.silenceFlight?.(); }
   function start(results, from, to, source) {
     const target = results.querySelector("#orbit-canvas");
     const host = target?.parentElement || results.querySelector(".planet-grid");
@@ -46,6 +46,8 @@ window.SectorFlight = (() => {
     glow.addColorStop(.06,palette[0]);
     glow.addColorStop(.22,"#6253c988");
     glow.addColorStop(1,"#24116700");
+    const duration = 2400;
+    window.Arcade?.flightSound?.(route ? (sign>0 ? "entry" : "return") : "sector",sign,duration/1000);
     const began = performance.now();
     let frame;
     stop = () => {
@@ -80,7 +82,7 @@ window.SectorFlight = (() => {
       ctx.drawImage(canvas,Math.round((600-w)/2+shift),Math.round((372-h)/2),w,h);
     }
     function paint(now) {
-      const t = clamp((now-began)/2400);
+      const t = clamp((now-began)/duration);
       if (t>=1 || !panel.isConnected || reduced.matches || document.documentElement.dataset.fx!=="full") {
         cancel();
         return;
