@@ -68,6 +68,12 @@ window.StudioBackup = (() => {
     };
   }
   function validate(raw) {
+    if(raw?.current?.version===3 && raw.originals){
+      if(Object.keys(raw.current.domains||{}).length)return validate(raw.current);
+      const saved=raw.originals["rpi-studio-v3"];
+      if(saved)return validate(JSON.parse(saved));
+      throw Error("Recovery copy contains no readable progress. Keep the original for manual recovery.");
+    }
     let next;
     if (
       raw?.version === 3 &&
@@ -153,7 +159,7 @@ window.StudioBackup = (() => {
     d.className = "backup-dialog";
     d.setAttribute("aria-labelledby", "backup-heading");
     d.innerHTML =
-      '<div class="dialog-top"><h2 id="backup-heading">Backup & restore</h2><button aria-label="Close backup">×</button></div><p>Keep your practice, notes, sessions, assignments and galaxy together. Google sign-in is not included.</p><button id="backup-export">Download full backup</button> <button id="backup-recovery">Download recovery copy</button><hr><label for="backup-file">Restore a JSON backup</label><input id="backup-file" type="file" accept=".json,application/json"><p id="backup-status" role="status">Choose a file to preview before replacing anything.</p><button id="backup-restore" disabled>Replace with this backup</button>';
+      '<div class="dialog-top"><h2 id="backup-heading">Backup & restore</h2><button aria-label="Close backup">×</button></div><p>Keep your practice, notes, sessions, assignments and galaxy together. Google sign-in is not included.</p><button id="backup-export">Download full backup</button> <button id="backup-recovery">Download recovery copy</button><hr><label for="backup-file">Restore a JSON backup</label><input id="backup-file" type="file" accept=".json,application/json"><p id="backup-status" role="status">Choose a full backup or recovery copy to preview before replacing anything.</p><button id="backup-restore" disabled>Replace with this backup</button>';
     document.body.append(d);
     d.querySelector('[aria-label="Close backup"]').onclick = () => d.close();
     d.onclose = () => {
@@ -173,20 +179,24 @@ window.StudioBackup = (() => {
     let pending = null;
     const status = d.querySelector("#backup-status"),
       restore = d.querySelector("#backup-restore");
+    let selection=0;
     d.querySelector("#backup-file").onchange = async (ev) => {
+      const ticket=++selection;
       pending = null;
       restore.disabled = true;
       try {
         const file = ev.target.files[0];
-        if (!file || file.size > 10000000)
-          throw Error("Choose a JSON backup under 10 MB.");
-        pending = validate(JSON.parse(await file.text()));
+        if (!file || file.size > 50000000)
+          throw Error("Choose a JSON backup up to 50 MB.");
+        const text=await file.text();
+        if(ticket!==selection)return;
+        pending = validate(JSON.parse(text));
         const p = JSON.parse(pending.domains["rpi-studio-v2"] || "{}"),
           o = JSON.parse(pending.domains["rpi-orbitarium-v1"] || "{}");
         status.textContent = `Preview: ${p.attempts?.length || 0} attempts, ${o.assignments?.length || 0} assignments, ${o.planets?.length || 0} planets. Restoring replaces saved data. Download a full backup first to keep both.`;
         restore.disabled = false;
       } catch (error) {
-        status.textContent = error.message;
+        if(ticket===selection)status.textContent = error.message;
       }
     };
     restore.onclick = () => {

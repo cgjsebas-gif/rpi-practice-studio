@@ -80,6 +80,10 @@ window.ReactionSteps=(()=>{
       if(!exam&&i){data.index--;commit()}return;
     }
     const [a,m]=pair(step);
+    for(const item of [a,m]){
+      item.prompt=p.prompt+" · "+(step.prompt||step.label||"");
+      item.previous=rows.slice(0,i).map(row=>row.structure);
+    }
     const done=(field,value)=>{
       if(field!=="answer")return;
       r[action]=value;

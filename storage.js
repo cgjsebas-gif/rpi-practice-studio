@@ -55,6 +55,28 @@ window.StudioStorage = (() => {
     message =
       "Storage is unavailable. Changes remain in this tab only; export a backup before leaving.";
   }
+  // Rebase unrelated domains and stop on a stale same-domain save.
+  let base=clone(envelope), conflict=false;
+  function refresh(writing){
+    const raw=localStorage.getItem(key);
+    if(!raw)return;
+    const disk=validate(JSON.parse(raw));
+    for(const name of keys){
+      if(disk.domains[name]===base.domains[name])continue;
+      if(envelope.domains[name]!==base.domains[name] || (name===writing || name==="rpi-studio-v2" && (name in base.domains || !writing))){
+        conflict=true;
+        message="Another tab changed your progress. This tab is paused. Export this copy in Backup & restore, then reload to use the other tab’s changes.";
+        notify();
+        return;
+      }
+      if(name in disk.domains)envelope.domains[name]=disk.domains[name];
+      else delete envelope.domains[name];
+    }
+    base=disk;
+  }
+  window.addEventListener?.("storage",e=>{
+    if(e.key===key&&!blocked&&!conflict)try{refresh()}catch{message="Check saved data before reloading.";notify()}
+  });
   return {
     getItem(name) {
       return envelope.domains[name] ?? null;
@@ -62,11 +84,17 @@ window.StudioStorage = (() => {
     setItem(name, value) {
       if (blocked) throw Error(message);
       if (!keys.includes(name)) throw Error("Unknown storage domain.");
-      envelope.domains[name] = String(value);
+      const next=String(value);
+      if(!message && envelope.domains[name]===next)return true;
       try {
+        if(!conflict)refresh(name);
+        envelope.domains[name]=next;
+        if(conflict)return false;
         localStorage.setItem(key, JSON.stringify(envelope));
+        base=clone(envelope);
         message = "";
       } catch {
+        envelope.domains[name]=next;
         message =
           "Storage is unavailable or full. Changes remain in this tab only; export a backup before leaving.";
       }
@@ -87,6 +115,7 @@ window.StudioStorage = (() => {
     },
     replace(value) {
       const next = validate(value);
+      if(conflict)throw Error(message);
       // A restore is successful only when both recovery and replacement are durable.
       localStorage.setItem(
         "rpi-studio-recovery",
@@ -94,6 +123,7 @@ window.StudioStorage = (() => {
       );
       localStorage.setItem(key, JSON.stringify(next));
       envelope = next;
+      base=clone(next);
       blocked = false;
       message = "";
       notify();

@@ -105,9 +105,10 @@ function bootStudio() {
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
     if (state.theme === "system") theme("system");
   });
+  window.Lab?.prepare(state);
   theme(state.theme);
   const hub = (id) => hubs.find((h) => h.id === id),
-    problem = (id) => [...bank, ...archivedBank].find((p) => p.id === id),
+    byId = new Map([...bank,...archivedBank].map(p=>[p.id,p])), problem = id=>byId.get(id),
     current = () => problem(state.current) || bank[0];
   function go(page, id, mode) {
     state.route = { page, id, mode };
@@ -152,12 +153,12 @@ function bootStudio() {
       state.filters.hub = "All";
   }
   function calculusExam(){
-    return isExam() && state.session.ids.every(id=>id.startsWith("cf-"));
+    return isExam() && (state.session.closedBook||state.session.ids.every(id=>id.startsWith("cf-")));
   }
   function draft() {
-    if(calculusExam()){
+    if(isExam()){
       const d=state.session.calcDrafts?.[state.current];
-      return {answer:String(d?.answer??""),work:String(d?.work??""),units:""};
+      return {answer:"",work:"",units:current().units,...d};
     }
     return (
       state.drafts[state.current] || {
@@ -174,7 +175,7 @@ function bootStudio() {
     )
       return;
     if(k==="answer" && current()?.checkpoints)v=CalcSteps.write(current(),draft().answer,v);
-    if(calculusExam()){
+    if(isExam()){
       const drafts=state.session.calcDrafts??={};
       drafts[state.current]={...draft(),[k]:v};
     } else state.drafts[state.current] = { ...draft(), [k]: v };
@@ -195,6 +196,7 @@ function bootStudio() {
   let pendingSessionStart = null;
   function cancelSessionStart() {
     pendingSessionStart = null;
+    window.Lab?.cancelPlan();
     render();
   }
   function confirmSessionStart() {
@@ -224,7 +226,7 @@ function bootStudio() {
       updateMissions(true);
     }
     for(const id of ids){
-      if((problem(id)?.kind==="pathway"||problem(id)?.checkpoints) && (mode==="Practice exam" || state.attempts.some(a=>a.id===id&&a.answer===state.drafts[id]?.answer&&a.correct))){
+      if((problem(id)?.kind==="pathway"||problem(id)?.checkpoints) && (mode!=="Practice exam" && state.attempts.some(a=>a.id===id&&a.answer===state.drafts[id]?.answer&&a.correct))){
         if(state.drafts[id])state.drafts[id].answer="";
       }
     }
@@ -238,6 +240,7 @@ function bootStudio() {
       mode,
     };
     state.route = { page: "practice" };
+    window.Lab?.initialize(state.session);
     choose(ids[0]);
   }
   function openProblem(id) {
@@ -286,6 +289,7 @@ function bootStudio() {
       state.session.finished = Date.now();
     }
     delete state.session.calcDrafts;
+    window.Lab?.complete(state.session);
     updateMissions(true);
     go("summary");
   }
@@ -366,7 +370,7 @@ function bootStudio() {
       }
       if(!exam && mark.status==="incorrect")stepError=mark;
       else if(!last){
-        state.drafts[active.id]={...draft(),answer:JSON.stringify({index:index+1,answers})};
+        (exam?(session.calcDrafts??={}):state.drafts)[active.id]={...draft(),answer:JSON.stringify({index:index+1,answers})};
         feedback=null;
         help="";
         if(!exam)window.Arcade?.feedback("correct");
@@ -384,7 +388,7 @@ function bootStudio() {
       }
       const entered = draft(),
         question = current();
-      if (calculusExam() && (!entered.work.trim() || !entered.answer.trim())){
+      if ((calculusExam() && question.id.startsWith("cf-")||state.session.showWork) && (!entered.work.trim() || !entered.answer.trim())){
         feedback={status:"invalid",message:"Enter your answer and show your steps or indicate that you worked on paper."};
         render();
         return;
@@ -393,10 +397,9 @@ function bootStudio() {
         E.grade(question, entered.answer, entered.units ?? question.units)
           .status !== "invalid";
       if (
-        (calculusExam() || window.CalculusCheck?.enabled(question) || ["pathway", "molecule", "mechanism", "choice"].includes(question.kind)) &&
         !validForActivity
       ) {
-        feedback = E.grade(question, entered.answer);
+        feedback = E.grade(question, entered.answer,entered.units??question.units);
         render();
         return;
       }
@@ -435,6 +438,7 @@ function bootStudio() {
     let a = {
       id: p.id,
       attemptId: `session:${state.session?.started || "single"}:${p.id}`,
+      assisted:!!state.session?.responses[state.session.index]?.hints?.length,
       confidence:
         state.session?.responses[state.session.index]?.confidence || "",
       answer: d.answer,
@@ -541,7 +545,7 @@ function bootStudio() {
     render();
   }
   function openQuickReference() {
-    if(calculusExam())return;
+    if(calculusExam()||isExam()&&state.session.closedBook)return;
     const p = current(),
       h = hub(p.hub),
       previous = document.activeElement,
@@ -552,7 +556,9 @@ function bootStudio() {
     document.body.append(d);
     d.querySelector("button").onclick = () => d.close();
     d.querySelector("textarea").oninput = (e) => {
-      state.drafts[p.id] = { ...draft(), scratchpad: e.target.value };
+      if(p!==current())return;
+      const drafts=isExam()?(state.session.calcDrafts??={}):state.drafts;
+      drafts[p.id]={...draft(),scratchpad:e.target.value};
       persist();
     };
     d.addEventListener("close", () => {
@@ -614,7 +620,8 @@ function bootStudio() {
     libraryBars.clear();
     const r = state.route,
       active = r.page;
-    if(calculusExam() && ["reference","learn","hub","search","coverage","summary"].includes(r.page)){
+    if(window.Lab?.waitForChemistry(active,current(),render))return;
+    if(calculusExam() && ["reference","learn","hub","search","coverage","summary","progress","mistakes","bookmarks"].includes(r.page)){
       $("app").innerHTML='<main class="boot-shell"><h1>Closed-book final in progress</h1><p>Learning resources and results unlock when you finish.</p><p id="timer"></p><button class="primary" onclick="resume()">Resume exam</button> <button onclick="finish()">Finish & review</button></main>';
       tick();
       return;
@@ -650,6 +657,7 @@ function bootStudio() {
       window.CalculusCheck?.mount?.(p.checkpoints?CalcSteps.read(p,draft().answer).step:p);
     }
     window.Arcade?.mount(state,active,current(),courses,persist);
+    window.Lab?.mount(active,current(),{persist,choose,mode:isExam(),restricted:calculusExam(),render,minutes:state.session?.deadline});
     window.PhysicsFinals?.mount();
     tick();
     if (r.page === "orbitarium") Orbitarium.mount();
@@ -692,7 +700,7 @@ function bootStudio() {
       )}</section><section class="panel"><label for="topic-note"><h3>Your notes</h3></label><textarea id="topic-note" rows="7" placeholder="A question, a connection, or a mistake to remember…" oninput="state.notes['${id}']=this.value;persist()">${esc(state.notes[id] || "")}</textarea><p class="small muted">Private to this browser. Included in your exported backup.</p></section></aside></div>`;
   }
   function example(p, i) {
-    return `<article class="example"><span class="eyebrow">EXAMPLE ${i + 1} · ${esc(p.difficulty)}</span><h3>${esc(p.title)}</h3><p>${p.calcForm?CalculusFinals.math(p.prompt):stem(p.prompt)}</p>${safeVisual(p)}<dl><dt>Given & required</dt><dd>The stated values and conditions above define the problem; solve only for the requested result.</dd><dt>Assumptions</dt><dd>${esc(hub(p.hub).assumptions)}</dd><dt>Principle & symbolic setup</dt><dd>${stem(p.setup)}</dd></dl><button onclick="revealedExamples.has('${p.id}')?revealedExamples.delete('${p.id}'):revealedExamples.add('${p.id}');render()">${revealedExamples.has(p.id) ? "Hide walkthrough" : "Reveal worked solution"}</button>${revealedExamples.has(p.id) ? `<div class="solution"><h4>Calculation / reasoning and result</h4><p class="preline">${p.calcForm ? CalculusFinals.solution(p) : stem(p.solution)}</p><h4>Check & interpret</h4><p>${p.kind === "number" ? `Requested units: ${esc(p.units || "dimensionless")}. Compare signs, dimensional consistency and physical bounds with the setup. ${esc(checkNote(p))}` : "Check the definition and its conditions against each part of the prompt; a correct label should be supported by reasoning."}</p><h4>Common mistake to avoid</h4><p>${stem(hub(p.hub).mistakes[0])}</p></div>` : ""}<button class="text-link" onclick="openProblem('${p.id}')">Try this problem yourself →</button></article>`;
+    return `<article class="example"><span class="eyebrow">EXAMPLE ${i + 1} · ${esc(p.difficulty)}</span><h3>${esc(p.title)}${window.Lab?.variant(p)||""}</h3><p>${p.calcForm?CalculusFinals.math(p.prompt):stem(p.prompt)}</p>${safeVisual(p)}<dl><dt>Given & required</dt><dd>The stated values and conditions above define the problem; solve only for the requested result.</dd><dt>Assumptions</dt><dd>${esc(hub(p.hub).assumptions)}</dd><dt>Principle & symbolic setup</dt><dd>${stem(p.setup)}</dd></dl><button onclick="revealedExamples.has('${p.id}')?revealedExamples.delete('${p.id}'):revealedExamples.add('${p.id}');render()">${revealedExamples.has(p.id) ? "Hide walkthrough" : "Reveal worked solution"}</button>${revealedExamples.has(p.id) ? `<div class="solution"><h4>Calculation / reasoning and result</h4><p class="preline">${p.calcForm ? CalculusFinals.solution(p) : stem(p.solution)}</p><h4>Check & interpret</h4><p>${p.kind === "number" ? `Requested units: ${esc(p.units || "dimensionless")}. Compare signs, dimensional consistency and physical bounds with the setup. ${esc(checkNote(p))}` : "Check the definition and its conditions against each part of the prompt; a correct label should be supported by reasoning."}</p><h4>Common mistake to avoid</h4><p>${stem(hub(p.hub).mistakes[0])}</p></div>` : ""}<button class="text-link" onclick="openProblem('${p.id}')">Try this problem yourself →</button></article>`;
   }
   function checkNote(p) {
     if(p.courseCode)return p.calculate;
@@ -787,18 +795,26 @@ function bootStudio() {
     if(!list.some(p=>p.difficulty===f.difficulty))f.difficulty="All";
     if(!list.some(p=>(f.difficulty==="All" || p.difficulty===f.difficulty) && p.type===f.type))f.type="All";
   }
+  const courseCodes={"Calculus I":"MATH 1010","Calculus II":"MATH 1020","Organic Chemistry I":"CHEM 2250","Organic Chemistry II":"CHEM 2260","Physics I":"PHYS 1100"};
+  const normalizeTerm=s=>s.toLowerCase().replace(/π/g,"pi").replace(/∫/g,"integral").replace(/√/g,"sqrt").replace(/(math|phys|chem)\s*(\d{4})/g,"$1$2").replace(/[–−]/g,"-");
+  const searchIndex=new WeakMap();
+  function matches(p,terms){
+    if(!searchIndex.has(p))searchIndex.set(p,normalizeTerm([p.title,p.prompt,p.topic,p.subject,p.subtopic,p.keywords,p.courseCode,courseCodes[p.subject],p.id,p.type,hub(p.hub)?.title,p.sourceGroup].join(" ")));
+    return terms.every(t=>searchIndex.get(p).includes(t));
+  }
   function filtered() {
-    const f=state.filters, terms=f.query.trim().toLowerCase().split(/\s+/);
-    return pool(f).filter(p=>quickMatch(p) &&
+    const f=state.filters, terms=normalizeTerm(f.query.trim()).split(/\s+/);
+    const due=f.quick==="Needs Review"?new Set(missedIds()):null;
+    return pool(f).filter(p=>quickMatch(p,due) &&
       (f.difficulty==="All" || p.difficulty===f.difficulty) &&
       (f.type==="All" || p.type===f.type) &&
-      terms.every(t=>[p.title,p.prompt,p.topic,p.subject,p.subtopic,p.keywords,p.courseCode,p.id,p.type,hub(p.hub)?.title].join(" ").toLowerCase().includes(t)))
+      matches(p,terms))
       .sort((a,b)=>a.subject.localeCompare(b.subject)||a.hub.localeCompare(b.hub)||a.type.localeCompare(b.type));
   }
   function startFiltered(){
     const query=document.getElementById("library-query");
     if(query)state.filters.query=query.value;
-    const ids=filtered().map(p=>p.id);
+    const rows=filtered(), ids=(window.Lab?.mix(rows)||rows).map(p=>p.id);
     if(ids.length)start(ids,"Filtered practice");
     else refreshFilters();
   }
@@ -809,7 +825,7 @@ function bootStudio() {
       libraryBars.set(p.hub,`<div class="mastery"><label>Topic mastery · ${m.correct}/${m.total} <progress value="${m.correct}" max="${m.total||1}"></progress></label></div>`);
     }
     const coverage=libraryBars.get(p.hub);
-    return `<article class="problem-row" style="--course:${window.Arcade?.color(p.subject)||'inherit'}"><div><div class="eyebrow">${esc(p.subject)} / ${esc(hub(p.hub).title)}</div><h3>${esc(p.title)}</h3><p>${p.calcForm?CalculusFinals.math(p.prompt):stem(p.prompt)}</p>${state.theme==="arcade"&&state.route.page==="library"?coverage:""}<div class="tags"><span data-pips="${"◆".repeat(({Foundation:1,Core:2,Integration:3,Foundational:1,"Exam-Level":2,Challenge:3})[p.difficulty]||1)}">${esc(p.difficulty)}</span><span>${esc(p.type)}</span>${(p.paper||p.calcForm)?"<span>Final prep</span>":p.sourceId?"<span>Back exam</span>":""}<span>~${p.minutes} min</span>${state.crucial.includes(p.id) ? "<span>⚑ Crucial</span>" : ""}</div></div><button onclick="openProblem('${p.id}')">Practice →</button></article>`;
+    return `<article class="problem-row" style="--course:${window.Arcade?.color(p.subject)||'inherit'}"><div><div class="eyebrow">${esc(p.subject)} / ${esc(hub(p.hub).title)}</div><h3>${esc(p.title)}${window.Lab?.variant(p)||""}</h3><p>${p.calcForm?CalculusFinals.math(p.prompt):stem(p.prompt)}</p>${state.theme==="arcade"&&state.route.page==="library"?coverage:""}<div class="tags"><span data-pips="${"◆".repeat(({Foundation:1,Core:2,Integration:3,Foundational:1,"Exam-Level":2,Challenge:3})[p.difficulty]||1)}">${esc(p.difficulty)}</span><span>${esc(p.type)}</span>${(p.paper||p.calcForm)?"<span>Final prep</span>":p.sourceId?"<span>Back exam</span>":""}<span>~${p.minutes} min</span>${state.crucial.includes(p.id) ? "<span>⚑ Crucial</span>" : ""}</div></div><button onclick="openProblem('${p.id}')">Practice →</button></article>`;
   }
   function library() {
     normalizeFilters();
@@ -821,7 +837,7 @@ function bootStudio() {
     ${courseFilter("refreshFilters()")}
     <label>Topic<select onchange="setFilter('hub',this.value)"><option value="All">All</option>${topics.map(h=>`<option value="${h.id}" ${f.hub===h.id?"selected":""}>${esc(h.title)}</option>`).join("")}</select></label>
     <label>Source<select onchange="setFilter('source',this.value)">${options("source",bank.filter(p=>matchesCourse(p,f)).map(p=>p.sourceGroup || p.paperName || (p.sourceId?"Back exams":"Studio")))}</select></label>
-    <label>Difficulty<select onchange="setFilter('difficulty',this.value)">${options("difficulty",["Foundation","Core","Integration","Foundational","Exam-Level","Challenge"].filter(d=>list.some(p=>p.difficulty===d)))}</select></label>
+    <label>Difficulty<select onchange="setFilter('difficulty',this.value)">${options("difficulty",["Foundational","Exam-Level","Challenge"].filter(d=>list.some(p=>p.difficulty===d)))}</select></label>
     <label>Type<select onchange="setFilter('type',this.value)">${options("type",list.filter(p=>f.difficulty==="All"||p.difficulty===f.difficulty).map(p=>p.type).sort())}</select></label>
     <label>Contains<input id="library-query" name="query" value="${esc(f.query)}" type="search" oninput="state.filters.query=this.value;updateResults()"></label>
     <button>Apply search</button><button type="button" onclick="resetLibrary()">Clear filters</button></form>
@@ -831,8 +847,12 @@ function bootStudio() {
     <div id="library-results">${results(ps)}</div>`;
   }
   function results(ps) {
-    return ps.length ? ps.map(problemRow).join("") : empty("No matching problems.","Try a different search, status or filter.","Show all questions","resetLibrary()");
+    return ps.length ? ps.slice(0,100).map(problemRow).join("")+moreResults(ps,100) : empty("No matching problems.","Try a different search, status or filter.","Show all questions","resetLibrary()");
   }
+  function moreResults(ps,n){
+    return ps.length>n?`<button type="button" onclick="showMore(this,${n})">Show next ${Math.min(ps.length-n,100)} of ${ps.length} questions</button>`:"";
+  }
+  window.showMore=(el,n)=>{const ps=filtered();el.outerHTML=ps.slice(n,n+100).map(problemRow).join("")+moreResults(ps,n+100)};
   function updateResults(){
     const ps=filtered();
     $("match-count").textContent=ps.length+" matching problems";
@@ -908,7 +928,7 @@ function bootStudio() {
     $("work-message").textContent = workMessage;
   }
   function builder() {
-    return `${heading("MIXED REVIEW & PRACTICE EXAMS", "Build a useful study session.", "Generated practice sessions draw from this library. They do not predict an upcoming exam.")}<form class="panel" onsubmit="buildSession(event)"><div class="filters"><label>Mode<select id="session-mode"><option value="Guided practice">Guided practice · immediate feedback</option><option value="Practice exam">Timed exam · results at the end</option></select></label><label>Difficulty<select id="session-difficulty"><option>All</option><option>Foundation</option><option>Core</option><option>Integration</option><option>Foundational</option><option>Exam-Level</option><option>Challenge</option></select></label><label>Question count<input id="session-count" type="number" min="1" max="100" value="10" required></label><label>Optional timer (minutes)<input id="session-minutes" type="number" min="0" max="240" value="0" required></label></div><p class="small muted">Guided practice may be untimed. Mixed exams allow the scoped quick reference and scratchpad unless all questions are Calculus I final prep, default to 30 minutes when no duration is entered, lock submitted responses, and finish when time expires. Worked solutions stay hidden.</p><fieldset><legend>Select topics</legend><div class="actions"><button type="button" onclick="document.querySelectorAll('[name=session-topic]').forEach(x=>x.checked=true);this.form.onchange()">Select all</button><button type="button" onclick="document.querySelectorAll('[name=session-topic]').forEach(x=>x.checked=false);this.form.onchange()">Clear selection</button></div><div class="builder-grid">${courses
+    return `${heading("MIXED REVIEW & PRACTICE EXAMS", "Build a useful study session.", "Generated practice sessions draw from this library. They do not predict an upcoming exam.")}<form class="panel" onsubmit="buildSession(event)"><div class="filters"><label>Mode<select id="session-mode"><option value="Guided practice">Guided practice · immediate feedback</option><option value="Practice exam">Timed exam · results at the end</option></select></label><label>Difficulty<select id="session-difficulty"><option>All</option><option>Foundational</option><option>Exam-Level</option><option>Challenge</option></select></label><label>Question count<input id="session-count" type="number" min="1" max="100" value="10" required></label><label>Optional timer (minutes)<input id="session-minutes" type="number" min="0" max="240" value="0" required></label></div><p class="small muted">A guided countdown gives a reminder and lets you continue. A timed exam ends automatically. Mixed exams allow the scoped quick reference and scratchpad unless all questions are Calculus I final prep, default to 30 minutes when no duration is entered, lock submitted responses, and finish when time expires. Worked solutions stay hidden.</p><fieldset><legend>Select topics</legend><div class="actions"><button type="button" onclick="document.querySelectorAll('[name=session-topic]').forEach(x=>x.checked=true);this.form.onchange()">Select all</button><button type="button" onclick="document.querySelectorAll('[name=session-topic]').forEach(x=>x.checked=false);this.form.onchange()">Clear selection</button></div><div class="builder-grid">${courses
       .map(
         (c) =>
           `<div><h3>${c}</h3>${hubs
@@ -946,7 +966,7 @@ function bootStudio() {
       return;
     }
     start(
-      shuffle(ps)
+      (window.Lab?.mix(shuffle(ps))||shuffle(ps))
         .slice(0, count)
         .map((p) => p.id),
       $("session-mode").value,
@@ -994,6 +1014,7 @@ function bootStudio() {
       return;
     }
     let left = Math.max(0, Math.ceil((s.deadline - Date.now()) / 1000));
+    if(!left&&!s.completed&&!isExam())window.Lab?.reminder();
     el.textContent = left
       ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")} remaining`
       : "Time elapsed · finish when ready";
@@ -1092,12 +1113,12 @@ function bootStudio() {
   }
   function mistakePage() {
     const within=p=>state.filters.course==="All"||p.subject===state.filters.course;
-    const ids=missedIds().filter(id=>within(problem(id)));
+    const ids=missedIds().filter(id=>within(problem(id))),due=new Set(ids);
     const ms=misses().filter(m=>state.filters.course==="All"||m.h.course===state.filters.course);
     const topics=new Set(ms.map(m=>m.h.id));
     const targets=bank.filter(p=>topics.has(p.hub)).map(p=>p.id);
-    return `${heading("MAKE THE HARD PART USEFUL", "Your mistake review.", "Needs Review includes missed answers and spaced checks due after 3 days (1 day for self-assessment). Earlier attempts remain in Progress.")}<div class="actions"><button class="primary" ${!ids.length ? "disabled" : ""} onclick="start(shuffle(JSON.parse(this.dataset.ids)),'Mistake review')" data-ids='${esc(JSON.stringify(ids))}' aria-label="Retry missed problems (${ids.length})">Retry missed problems (${ids.length})</button><button ${!ms.length ? "disabled" : ""} onclick="start(shuffle(JSON.parse(this.dataset.ids)).slice(0,15),'Targeted concept quiz')" data-ids='${esc(JSON.stringify(targets))}' aria-label="Generate targeted quiz">Generate targeted quiz</button></div><div class="filters">${courseFilter("go('mistakes')")}</div>${quickFilters()}${bank
-      .filter((p) => within(p) && quickMatch(p))
+    return `${heading("MAKE THE HARD PART USEFUL", "Your mistake review.", "Needs Review includes missed answers and spaced checks after 1–30 days depending on assistance, confidence and retention. Earlier attempts remain in Progress.")}<div class="actions"><button class="primary" ${!ids.length ? "disabled" : ""} onclick="start(shuffle(JSON.parse(this.dataset.ids)),'Mistake review')" data-ids='${esc(JSON.stringify(ids))}' aria-label="Retry missed problems (${ids.length})">Retry missed problems (${ids.length})</button><button ${!ms.length ? "disabled" : ""} onclick="start(shuffle(JSON.parse(this.dataset.ids)).slice(0,15),'Targeted concept quiz')" data-ids='${esc(JSON.stringify(targets))}' aria-label="Generate targeted quiz">Generate targeted quiz</button></div><div class="filters">${courseFilter("go('mistakes')")}</div>${quickFilters()}${bank
+      .filter((p) => within(p) && quickMatch(p,due))
       .map(problemRow)
       .join(
         "",
@@ -1127,18 +1148,12 @@ function bootStudio() {
     let q = searchQuery.toLowerCase().trim(),
       hs = q
         ? hubs.filter((h) =>
-            [h.title, h.overview, h.detail, h.equation, ...h.terms]
-              .join(" ")
-              .toLowerCase()
-              .includes(q),
+            normalizeTerm(q).split(/\s+/).every(t=>normalizeTerm([h.title,h.course,courseCodes[h.course],h.overview,h.detail,h.equation,...h.terms].join(" ")).includes(t)),
           )
         : [],
       ps = q
         ? bank.filter((p) =>
-            [p.title, p.prompt, p.topic, p.subtopic]
-              .join(" ")
-              .toLowerCase()
-              .includes(q),
+            matches(p,normalizeTerm(q).split(/\s+/)),
           )
         : [];
     return `${heading("GLOBAL SEARCH", q ? `Results for “${searchQuery}”` : "Search your study space.", `${hs.length} topics and ${ps.length} problems match.`)}<button onclick="searchQuery='';go('search')">Clear search</button>${hs.length ? `<h2>Topics, equations & concepts</h2><div class="topic-grid">${hs.map(card).join("")}</div>` : ""}${ps.length ? `<h2>Problems</h2>${ps.map(problemRow).join("")}` : ""}${!hs.length && !ps.length ? empty(q ? "No matching results." : "Enter a topic or concept above.", q ? "Try “torque”, “pKa”, “flow”, or a phrase from a problem." : "Search covers explanations, equations, glossary terms and problem descriptions.", "", "") : ""}`;
@@ -1243,6 +1258,7 @@ function bootStudio() {
     recoveryBlocked = false;
     storageMessage = "";
     state = E.defaults();
+    window.Lab?.prepare(state);
     state.theme = oldTheme;
     state.route = { page: "progress" };
     persist();
@@ -1438,13 +1454,13 @@ function bootStudio() {
   function isExam() {
     return state.session?.mode === "Practice exam" && !state.session.completed;
   }
-  function quickMatch(p) {
+  function quickMatch(p,due) {
     const q = state.filters.quick || "All";
     return (
       q === "All" ||
       (q === "Unseen" && !state.attempts.some((a) => a.id === p.id)) ||
       (q === "Flagged" && state.crucial.includes(p.id)) ||
-      (q === "Needs Review" && missedIds().includes(p.id))
+      (q === "Needs Review" && (due||new Set(missedIds())).has(p.id))
     );
   }
   function quickFilters() {

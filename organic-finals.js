@@ -8,7 +8,8 @@ window.OrganicFinals = (() => {
     f2: ["Fall 2025 Exam II", "Exam II 2025 Fall Answer Key"],
     f3: ["Fall 2025 Exam III", "Exam III 2025 Fall Answer Key"]
   };
-  if (typeof organicExamItems === "undefined") {
+  const catalog=window.examCatalog || (typeof organicExamItems==="undefined"?null:organicExamItems);
+  if (!catalog) {
     return {panel:course=>course===subject||course==="All" ? '<p role="alert">The organic exam bank could not load. <button onclick="location.reload()">Retry</button></p>' : ""};
   }
   sources.orgExams = {
@@ -40,7 +41,7 @@ window.OrganicFinals = (() => {
     terms:["Benzylic: directly adjacent to an aromatic ring","Electrophile: electron-pair acceptor","Directing group: substituent that influences the site of a subsequent substitution"],
     examples:["org-acs-28","org-acs-31"]
   });
-  const questions = organicExamItems.map(r=>{
+  const questions = catalog.map(r=>{
       const h = hubs.find(x=>x.id===r.hub && x.course===subject);
       const [paperName,key] = papers[r.paper];
       const column = r.paper==="orf" ? (r.num.endsWith("A")?" · A (study)":" · B (practice)") : "";
@@ -113,6 +114,7 @@ window.OrganicFinals = (() => {
   function visual(p,solution=false){
     const scan=solution?p.keyScan:p.scan;
     if(!scan)return "";
+    if(scan==="deferred")return '<p role="status" data-scan="'+p.id+'" data-key="'+Number(solution)+'">Loading exam scan…</p>';
     return '<div class="exam-sheet"><button type="button" onclick="const img=this.nextElementSibling;img.style.maxWidth=img.style.maxWidth?\'\':\'none\';this.textContent=img.style.maxWidth?\'Fit image\':\'Expand image\'">Expand image</button><img alt="'+p.paperName+' '+p.id.split("-").pop()+(solution?' marked answer':' question')+'" src="data:image/webp;base64,'+scan+'"></div>';
   }
   return {visual,panel,update,run:form=>window.start(selected(form))};

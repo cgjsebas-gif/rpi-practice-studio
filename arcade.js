@@ -372,5 +372,5 @@ window.Arcade=(()=>{
       if(i>=0&&$(".page-head"))$(".page-head").prepend(icon(i));
     }
   }
-  return {mount,apply,color,feedback,courseScene,flightSound,silenceFlight};
+  return {tone,mount,apply,color,feedback,courseScene,flightSound,silenceFlight};
 })();

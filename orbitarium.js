@@ -168,6 +168,7 @@ window.Orbitarium = (() => {
       throw Error("Recover your saved galaxy before making changes.");
     try {
       StudioStorage.setItem(key, JSON.stringify({...data, lectures}));
+      if(window.Lab?.discover)queueMicrotask(Lab.discover);
     } catch {
       throw Error(
         "Storage is full or unavailable. Export your galaxy before leaving.",
@@ -611,7 +612,7 @@ window.Orbitarium = (() => {
     const w = C.world(p);
     modal(
       w.name,
-      `<div class="planet-profile ${p.isLateSubmission ? "planet--late" : ""}"><div class="surface"><img src="${w.src}" alt="${e(w.alt)}" style="filter:hue-rotate(${w.hue}deg);transform:scaleX(${w.flip?-1:1})"></div><div class="survey-line"><span>${e(w.realm)} · ${e(C.themes[p.theme].name)} / Surface survey</span><button type="button" class="scene-fx">FX</button></div></div>${moonLinks(p,i)}<section class="world-story">${w.bio.split("\n\n").map(text=>`<p>${e(text)}</p>`).join("")}</section><h3>${e(p.title)}</h3><p>${e(p.topic)}</p><p>Completed: ${e(p.completedAt?.slice(0, 10) || "Date not recorded")}<br>Due: ${e(dueLabel(p.dueAt))}<br>Source: ${e(p.source)}</p><p class="moon-label">${e(timingLabel(p))}</p><button onclick="Orbitarium.editDates(${data.assignments.findIndex(a => a.key === p.key)})">Edit due / submission dates</button><p>${e(p.notes)}</p><label>Change world theme<select id="planet-theme">${options()}</select></label><small>${cycleNote}</small><button id="save-theme">Save theme</button>`,
+      `<div class="planet-profile ${p.isLateSubmission ? "planet--late" : ""}"><div class="surface"><img src="${w.src}" alt="${e(w.alt)}" style="filter:hue-rotate(${w.hue}deg);transform:scaleX(${w.flip?-1:1})"></div><div class="survey-line"><span>${e(w.realm)} · ${e(C.themes[p.theme].name)} / Surface survey</span><button type="button" class="scene-fx">FX</button></div></div>${moonLinks(p,i)}${window.Lab?.settlement(p)||''}<section class="world-story">${w.bio.split("\n\n").map(text=>`<p>${e(text)}</p>`).join("")}</section><h3>${e(p.title)}</h3><p>${e(p.topic)}</p><p>Completed: ${e(p.completedAt?.slice(0, 10) || "Date not recorded")}<br>Due: ${e(dueLabel(p.dueAt))}<br>Source: ${e(p.source)}</p><p class="moon-label">${e(timingLabel(p))}</p><button onclick="Orbitarium.editDates(${data.assignments.findIndex(a => a.key === p.key)})">Edit due / submission dates</button><p>${e(p.notes)}</p><label>Change world theme<select id="planet-theme">${options()}</select></label><small>${cycleNote}</small><button id="save-theme">Save theme</button>`,
     );
     window.OrbitMotion?.viewer(document.getElementById("orbit-dialog"),w);
     visit("planet",source,i,null,w);
@@ -1089,6 +1090,7 @@ window.Orbitarium = (() => {
     }
   });
   return {
+    inventory:()=>({...data,lectures,signals:lectures.map((l,i)=>markers[markerIndex(i)]),centerNames:Array.from({length:sectorCount()},(_,i)=>catalogue[C.centerAt(data.centerOrders,i)][0]),moons:data.planets.flatMap(p=>Array.from({length:C.moonCount(p)},(_,j)=>moonFor(p,j))),centers:Array.from({length:sectorCount()},(_,i)=>C.centerAt(data.centerOrders,i))}),
     syncMissions,
     completeMissions,
     startMission,

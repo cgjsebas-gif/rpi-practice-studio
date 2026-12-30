@@ -249,6 +249,19 @@ window.SkillStudio = (() => {
       phase: 6,
     },
   ];
+  const projects=[
+    ["Python kinetics simulator",12,10,5,"Numerical integration · Compare a simulated first-order decay with the analytical curve and publish an error plot."],
+    ["MATLAB PID controller tuning",10,9,11,"Feedback control · Compare two tunings on a simulated step response. Report overshoot, settling time and actuator limits."],
+    ["Excel Solver process optimization",6,9,31,"Constrained optimization · Submit a cost model, constraints, feasible solution and a sensitivity table for two feed prices."],
+    ["Aspen Plus distillation simulation",14,10,27,"Separations · Deliver a flowsheet, property-method rationale, mass balance and reflux sensitivity plot."],
+    ["Heat-exchanger performance dashboard",8,9,5,"Energy balances · Plot hot and cold duties from simulated data, explain discrepancies and annotate fouling trends."],
+    ["Process safety case study",6,9,3,"Hazard analysis · Review a published incident and diagram the failed barriers, evidence and proposed safeguards."],
+    ["Reactor yield prediction",12,9,18,"Model validation · Compare a regression baseline to a nonlinear model on held-out simulation runs and explain residuals."],
+    ["GitHub engineering portfolio",5,8,25,"Reproducibility · Document two projects with inputs, environment, run instructions, test results and engineering limitations."]
+  ];
+  projects.forEach(([title,hours,priority,resource,brief],i)=>items.push({
+    id:"skill-"+(32+i),title,hours,priority,brief,url:items[resource-1].url,phase:7
+  }));
   const phases = [
     "Weeks 1\u20132 \u00b7 Foundations",
     "Weeks 3\u20134 \u00b7 Scientific computing",
@@ -257,6 +270,7 @@ window.SkillStudio = (() => {
     "Weeks 9\u201310 \u00b7 Quantum computing",
     "Weeks 11\u201312 \u00b7 Applied quantum and portfolio",
     "Optional extensions \u00b7 outside your 12-week schedule",
+    "Portfolio projects · Applied chemical engineering",
   ];
   const extraLinks = {
     "skill-3": ["https://www.aiche.org/community/students"],
@@ -319,7 +333,7 @@ window.SkillStudio = (() => {
           Number.isFinite(Date.parse(a.completed))
             ? a.completed
             : "",
-        notes: String(a.notes || "").slice(0, 4000),
+        notes: String(a.notes || ""),
         evidence: safeURL(a.evidence),
         rewarded: !!a.rewarded,
       };
@@ -423,7 +437,7 @@ window.SkillStudio = (() => {
   function satellite(item, i) {
     const [name, research] = lore[i % lore.length];
     return {
-      name: name + " " + ["Dawn","Zenith","Vesper","Solstice","Meridian","Equinox"][Math.floor(i/6)],
+      name: name + " " + ["Dawn","Zenith","Vesper","Solstice","Meridian","Equinox","Horizon"][Math.floor(i/6)],
       bio: `Built through your work on “${item.title}”, this research satellite ${research}. Its crew of ${["clockwork owls", "silicon salamanders", "starlight botanists"][i % 3]} turns each discovery into a new chapter of the ${item.title} archive. Fictional research; a real learning milestone.`,
     };
   }
@@ -448,14 +462,14 @@ window.SkillStudio = (() => {
     try {
       const s = read(),
         done = items.filter((x) => s.entries[x.id]?.done).length;
-      return `<section><p role="status">${esc(message)}</p><h1 id="main-heading" tabindex="-1">Skills & Certifications</h1><p>Your 12-week roadmap, separate from coursework practice. Priorities and time estimates are your supplied plan; extension items have no estimated hours. Completion is self-reported, not verification of a credential.</p><div class="panel"><h2>${done}/${items.length} milestones complete</h2><progress max="${items.length}" value="${done}" aria-label="Skills completed"></progress><p>Each completion launches one research satellite and qualifies today for your streak. Unchecking removes the satellite. Rechecking does not award another streak day or XP for the same item.</p><button onclick="go('orbitarium')">Visit research satellites</button></div><details class="panel"><summary>Your priority ranking</summary><ul><li>Python and scientific computing — 10/10</li><li>Aspen Plus and process simulation — 10/10</li><li>Excel and engineering data analysis — 9/10</li><li>AIChE SAChE process safety — 9/10</li><li>MATLAB, Simulink and process control — 9/10</li><li>Applied AI and machine learning — 9/10</li><li>Linear algebra and statistics — 9/10</li><li>GitHub and technical projects — 8/10</li><li>Quantum computing and Qiskit — 8/10</li><li>NVIDIA deep learning — 7/10</li><li>SOLIDWORKS — 5/10</li></ul></details>${phases
+      return `<section><p role="status">${esc(message)}</p><h1 id="main-heading" tabindex="-1">Skills & Certifications</h1><p>Your 12-week roadmap, separate from coursework practice. The original roadmap is followed by optional resources and eight projects with suggested budgets. Completion is self-reported, not verification of a credential.</p><div class="panel"><h2>${done}/${items.length} milestones complete</h2><progress max="${items.length}" value="${done}" aria-label="Skills completed"></progress><p>Each completion launches one research satellite and qualifies today for your streak. Unchecking removes the satellite. Rechecking does not award another streak day or XP for the same item.</p><button onclick="go('orbitarium')">Visit research satellites</button></div><details class="panel"><summary>Your priority ranking</summary><ul><li>Python and scientific computing — 10/10</li><li>Aspen Plus and process simulation — 10/10</li><li>Excel and engineering data analysis — 9/10</li><li>AIChE SAChE process safety — 9/10</li><li>MATLAB, Simulink and process control — 9/10</li><li>Applied AI and machine learning — 9/10</li><li>Linear algebra and statistics — 9/10</li><li>GitHub and technical projects — 8/10</li><li>Quantum computing and Qiskit — 8/10</li><li>NVIDIA deep learning — 7/10</li><li>SOLIDWORKS — 5/10</li></ul></details>${phases
         .map(
           (phase, p) =>
             `<section><h2>${esc(phase)}</h2>${items
               .filter((x) => x.phase === p)
               .map((x) => {
                 const a = s.entries[x.id] || {};
-                return `<article class="panel skill-item"><label class="check"><input type="checkbox" ${a.done ? "checked" : ""} onchange="SkillStudio.toggle('${x.id}',this.checked)"><strong>${esc(x.title)}</strong></label><p>${x.hours ? x.hours + " estimated hours · " : ""}Priority ${x.priority}/10 ${a.done ? "· Completed " + esc(new Date(a.completed).toLocaleDateString()) : ""}</p>${a.done && !a.rewarded ? `<button onclick="SkillStudio.toggle('${x.id}',true)">Retry streak credit</button>` : ""}<a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">Open learning resource ↗</a>${(
+                return `<article class="panel skill-item"><label class="check"><input type="checkbox" ${a.done ? "checked" : ""} onchange="SkillStudio.toggle('${x.id}',this.checked)"><strong>${esc(x.title)}</strong></label>${x.brief?"<p>"+esc(x.brief)+"</p>":""}<p>${x.hours ? x.hours + " estimated hours · " : ""}Priority ${x.priority}/10 ${a.done ? "· Completed " + esc(new Date(a.completed).toLocaleDateString()) : ""}</p>${a.done && !a.rewarded ? `<button onclick="SkillStudio.toggle('${x.id}',true)">Retry streak credit</button>` : ""}<a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">Open learning resource ↗</a>${(
                   extraLinks[x.id] || []
                 )
                   .slice(1)
@@ -503,7 +517,7 @@ window.SkillStudio = (() => {
   }
   return {
     view,
-    satellites,
+    satellites,satellite,
     toggle,
     save,
     validate,

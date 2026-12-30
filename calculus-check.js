@@ -320,6 +320,20 @@ window.CalculusCheck = (() => {
     }
     if(rule.indefinite&&!expr.arbitrary)return wrong("An indefinite integral needs an arbitrary constant. Include + C and try again.");
     let count=0;
+    function mismatch(){
+      let ratio=null,n=0;
+      for(const x of probes){
+        if(rule.positive&&x<=0||rule.domain&&!(x>rule.domain[0]&&x<rule.domain[1]))continue;
+        const goal=rule.target.at(x,0)[0],v=expr.at(x,0)[rule.indefinite?1:0];
+        if(!Number.isFinite(goal)||!Number.isFinite(v)||Math.abs(goal)>1e10)continue;
+        if(Math.abs(v)<1e-9){if(Math.abs(goal)>1e-7)break;continue}
+        ratio??=goal/v;
+        if(!close(v*ratio,goal)){n=0;break}
+        n++;
+      }
+      if(n>=8&&ratio&&!close(ratio,1))return wrong(close(ratio,-1)?"The sign is reversed. Check each negative factor.":"A constant factor appears to be missing or extra. Check the inner derivative and coefficients.");
+      return wrong(rule.indefinite?"Differentiating your answer does not reproduce the integrand. Check the coefficients and inner derivatives.":"The expressions differ. Check your signs, factors and grouping.");
+    }
     for(const x of probes){
       if(rule.positive && x<=0)continue;
       if(rule.domain && !(x>rule.domain[0] && x<rule.domain[1]))continue;
@@ -328,9 +342,9 @@ window.CalculusCheck = (() => {
       const [y,slope]=expr.at(x,0);
       if(!Number.isFinite(y))return wrong("Your expression is undefined at a required input. Check logarithms, roots and denominators.");
       if(!rule.indefinite){
-        if(!close(y,expected))return wrong("The expressions differ. Check your signs, factors and grouping.");
+        if(!close(y,expected))return mismatch();
       }else{
-        if(!close(slope,expected))return wrong("Differentiating your answer does not reproduce the integrand. Check the coefficients and inner derivatives.");
+        if(!close(slope,expected))return mismatch();
         const delta=expr.at(x,1)[0]-y;
         if(!Number.isFinite(delta)||Math.abs(delta)<1e-9)return wrong("C must contribute an arbitrary additive constant.");
         for(const c of [-1.37,2.41]){
@@ -438,5 +452,23 @@ window.CalculusCheck = (() => {
     });
     update(answer);
   }
-  return {check,help,mount,preview,enabled:p=>!!p.checkpoints||rules.has(p.id)};
+  function transition(a,b,op){
+    try{
+      const left=parse(a),right=parse(b);
+      if(op==="int"&&!right.arbitrary)return "Include + C.";
+      let n=0;
+      for(const x of probes){
+        const u=left.at(x,0)[op==="d/dx"?1:0],v=right.at(x,0)[op==="int"?1:0];
+        if(!Number.isFinite(u)||!Number.isFinite(v))continue;
+        if(!close(u,v))return "Mismatch near x = "+Number(x.toPrecision(5));
+        if(op==="int"){
+          const [y,s]=right.at(x,1);
+          if(!close(s,v)||!close(y,right.at(x,0)[0]+1))return "Use an additive + C.";
+        }
+        n++;
+      }
+      return n>=8?"Consistent on "+n+" samples":"Insufficient common domain";
+    }catch{return "Check the expression syntax."}
+  }
+  return {transition,check,help,mount,preview,enabled:p=>!!p.checkpoints||rules.has(p.id)};
 })();

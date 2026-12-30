@@ -1,0 +1,51 @@
+
+.lab,.lab-modal,.lab-context,#lab-time{margin-block:1rem;line-height:1.65;overflow-wrap:anywhere}
+.lab summary,.lab-keys summary,.lab-context summary{cursor:pointer;font-weight:700;padding:.55rem}
+.lab button,.lab-modal button,.lab-grid button,.session-strip button{margin:.2rem;white-space:normal}
+.lab-modal,dialog.lab-wide{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:14px;width:min(760px,96vw);max-height:90dvh;overflow:auto}
+.lab-modal::backdrop{background:#040815bb}
+.lab-modal .dialog-top,.lab-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.6rem}
+.lab-row{border-bottom:1px solid var(--line);padding:.5rem 0}
+.lab-row span{flex:1 1 14rem}
+.lab-row small{display:block}
+.lab-grid,.lab-atlas,#lab-weights{display:grid;gap:.4rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr))}
+.lab-keys .lab-grid,.lab-modal .lab-grid:has([data-lab^="jump"]){grid-template-columns:repeat(auto-fit,minmax(4rem,1fr))}
+.lab input,.lab-modal input,.lab select,.lab-modal select{max-width:100%;min-width:0}
+.lab-atlas span{display:grid;place-items:center;background-size:200% 100%;background-position:right;height:100px;border-radius:8px;background-color:#0c152b;color:#c9d4ef}
+.lab-tag{color:var(--muted);font-family:monospace}
+#lab-verdict math{max-width:100%;overflow:auto}
+dialog.molecule-dialog.lab-wide{width:100vw;height:100dvh;max-height:100dvh;max-width:100vw;margin:0;border-radius:0}
+.lab-context[open]{max-height:26vh;overflow:auto}
+.lab-context svg{max-height:100px}
+.lab-toast{position:fixed;bottom:1rem;right:1rem;z-index:120;max-width:min(90vw,24rem);box-shadow:0 0 22px #30c0b733}
+[data-theme=arcade] .lab-banner{padding:1.5rem 25% 1.5rem 1rem;background:linear-gradient(90deg,#10192e 0% 60%,transparent),var(--art) right center/70% auto no-repeat;border-radius:10px}
+.hero .skyline.lab-scene{object-fit:cover;object-position:right;max-width:52%;left:auto;right:0;mask-image:linear-gradient(90deg,transparent,#000)}
+.lab-focus .sidebar,.lab-focus .topbar,.lab-focus .breadcrumbs,button.lab-menu{display:none}
+.lab-focus .shell{display:block}
+.lab-focus #content{max-width:1100px;margin:auto}
+#content .session-strip{position:sticky;top:0;background:var(--surface);z-index:5;flex-wrap:wrap}
+@media(max-width:900px){
+ .shell .sidebar{display:flex;flex-flow:row wrap;align-items:center;justify-content:space-between;height:auto;max-height:85dvh;overflow:auto}
+ .shell .sidebar:not(.lab-open)>:not(.brand,.lab-menu),body.lab-focus .sidebar{display:none}
+ .sidebar.lab-open>:not(.brand,.lab-menu){flex-basis:100%}
+ .sidebar.lab-open nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));white-space:normal}
+ .sidebar.lab-open .nav-item{white-space:normal;height:auto}
+ button.lab-menu{display:block}
+ #content .session-strip{font-size:.85rem;gap:.25rem;padding:.4rem}
+ #content .session-strip button{padding:.4rem}
+}
+@media(max-height:640px),(max-width:540px){#content .session-strip{position:static}}
+
+
+.lab-map{width:100%;display:block;color:var(--accent);background:var(--bg);margin-block:1rem}
+.lab-toast span{display:inline-block;width:54px;height:58px;vertical-align:middle;background-size:200% 100%;background-position:left center;margin-right:.75rem;border-radius:50%}
+@media(prefers-reduced-motion:no-preference){
+ [data-fx=full] .lab-toast span{animation:lab-form .75s steps(9) both}
+ [data-fx=full] .lab-toast:has(span)::before{content:"";pointer-events:none;position:absolute;top:50%;left:40px;width:3px;height:3px;background:#fff;box-shadow:-9px -7px #fc9,9px 6px #aff,2px 14px #fcf,6px -13px #fee,-11px 3px #fff,-4px 9px #aff;animation:lab-dust .55s steps(10) both}
+}
+@keyframes lab-dust{0%{opacity:0;transform:scale(3.2)}30%{opacity:1}100%{opacity:0;transform:scale(.45)}}
+@keyframes lab-form{from{opacity:0;transform:scale(.25)}to{opacity:1;transform:scale(1)}}
+.math-tools[hidden]{display:none!important}
+.molecule-dialog.lab-wide .molecule-dialog-head{flex-wrap:wrap}
+.molecule-dialog.lab-wide #molecule-editor{height:min(55dvh,700px)}
+

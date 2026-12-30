@@ -24,8 +24,8 @@ window.MoleculeStudio = (() => {
       )
         return [];
       return data.structures.map((s) => ({
-        smiles: typeof s?.smiles === "string" ? s.smiles.slice(0, 1500) : "",
-        molfile: typeof s?.molfile === "string" ? s.molfile.slice(0, 7000) : "",
+        smiles: typeof s?.smiles === "string" ? s.smiles : "",
+        molfile: typeof s?.molfile === "string" ? s.molfile : "",
       }));
     } catch {
       return [];
@@ -87,6 +87,7 @@ window.MoleculeStudio = (() => {
           status: "invalid",
           message: "Draw and save every requested product before checking.",
         };
+      const clues=[];
       const matches = structures.map((s, i) => {
         const a = parse(s.smiles),
           b = parse(p.products[i].smiles);
@@ -94,7 +95,13 @@ window.MoleculeStudio = (() => {
           a.stripStereoInformation();
           b.stripStereoInformation();
         }
-        return a.getIDCode() === b.getIDCode();
+        const ok=a.getIDCode() === b.getIDCode();
+        if(!ok){
+          a.stripStereoInformation();b.stripStereoInformation();
+          if(a.getIDCode()===b.getIDCode())clues[i]="connectivity matches. Check stereochemistry";
+          else if(a.getAtoms()!==b.getAtoms())clues[i]="check atom balance before arranging the bonds";
+        }
+        return ok;
       });
       return {
         status: matches.every(Boolean) ? "correct" : "incorrect",
@@ -102,7 +109,7 @@ window.MoleculeStudio = (() => {
           matches
             .map(
               (ok, i) =>
-                `${p.products[i].label}: ${ok ? "structure matches" : "recheck bonds, substituent positions" + (p.products[i].stereo ? " and stereochemistry" : "")}`,
+                `${p.products[i].label}: ${ok ? "structure matches" : clues[i] || "recheck bonds, substituent positions" + (p.products[i].stereo ? " and stereochemistry" : "")}`,
             )
             .join(". ") +
           ". Structure checking does not grade your written explanation. The worked solution stays hidden.",
@@ -269,6 +276,11 @@ window.MoleculeStudio = (() => {
       e.preventDefault();
       close();
     });
+    const expand=document.createElement("button");
+    expand.type="button";expand.textContent="Full screen";
+    expand.onclick=()=>{expand.textContent=dialog.classList.toggle("lab-wide")?"Restore":"Full screen";window.dispatchEvent(new Event("resize"))};
+    dialog.querySelector(".molecule-dialog-head").append(expand);
+    dialog.querySelector(".molecule-dialog-head").insertAdjacentHTML("afterend",`<details class="lab-context" ${p.previous?"open":""}><summary>Problem & saved structures</summary>${esc(p.prompt)}${(p.previous||[]).map(savedAnswer).join("")}${savedAnswer(d[field])}</details>`);
     dialog.querySelector("#molecule-cancel").onclick = close;
     try {
       if (typeof OCL === "undefined")

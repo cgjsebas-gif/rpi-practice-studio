@@ -245,7 +245,7 @@ drawerNodes.textarea.oninput({
   target: { value: "Check domain first; keep this reasoning." },
 });
 assert.equal(
-  c.state.drafts["v4-1"].scratchpad,
+  c.state.session.calcDrafts["v4-1"].scratchpad,
   "Check domain first; keep this reasoning.",
 );
 assert.equal(c.state.session.responses[0].answer, "A");

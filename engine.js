@@ -244,7 +244,8 @@ const StudyEngine = (() => {
     const ids = new Set(problemIds),
       hs = new Set(hubIds),
       s = defaults(),
-      str = (v, max = 20000) => (typeof v === "string" ? v.slice(0, max) : "");
+      str = (v, max = Infinity) => (typeof v === "string" ? v.slice(0, max) : "");
+    if(globalThis.Lab?.clean)s.lab=globalThis.Lab.clean(raw.lab,ids,hs);
     const builder=raw.builder;
     if(builder && typeof builder==="object"){
       if(Array.isArray(builder.topics))s.builder.topics=builder.topics.filter(id=>hs.has(id));
@@ -297,8 +298,8 @@ const StudyEngine = (() => {
           units: str(d.units, 30),
           scratchpad: str(d.scratchpad),
           organization: Array.isArray(d.organization)?d.organization.slice(0,4).map(Boolean):[],
-          moleculeScratch: str(d.moleculeScratch, 18000),
-          mechanismScratch: str(d.mechanismScratch, 18000),
+          moleculeScratch: str(d.moleculeScratch),
+          mechanismScratch: str(d.mechanismScratch),
         };
     for (const [id, n] of Object.entries(raw.notes || {}))
       if (hs.has(id)) s.notes[id] = str(n);
@@ -380,7 +381,7 @@ const StudyEngine = (() => {
         s.session.calcDrafts={};
         for(const id of z.ids){
           const d=z.calcDrafts?.[id];
-          if(d && typeof d==="object")s.session.calcDrafts[id]={answer:str(d.answer),work:str(d.work),units:""};
+          if(d && typeof d==="object")s.session.calcDrafts[id]={answer:str(d.answer),work:str(d.work),units:str(d.units,30),scratchpad:str(d.scratchpad),organization:Array.isArray(d.organization)?d.organization.slice(0,4).map(Boolean):[],moleculeScratch:str(d.moleculeScratch),mechanismScratch:str(d.mechanismScratch)};
         }
       }
       for (const [i, a] of Object.entries(z.responses || {}))
@@ -437,8 +438,8 @@ const StudyEngine = (() => {
     session.responses[index] = {
       status: "submitted",
       submittedAt: new Date(now).toISOString(),
-      answer: String(draft.answer).slice(0, 20000),
-      work: String(draft.work || "").slice(0, 20000),
+      answer: String(draft.answer),
+      work: String(draft.work || ""),
       units: String(draft.units || "").slice(0, 30),
       hints: [],
     };
@@ -482,7 +483,7 @@ const StudyEngine = (() => {
   function mastery(attempts, ids) {
     const rows = latest(attempts, ids);
     return {
-      correct: rows.filter((a) => a.correct).length,
+      correct: rows.filter((a) => a.correct && !a.assisted && !a.failedAttempt && !["Unsure","Guessed"].includes(a.confidence) && !a.selfAssessed).length,
       total: ids.length,
       assessed: rows.length,
       self: rows.filter((a) => a.selfAssessed).length,
@@ -500,7 +501,7 @@ const StudyEngine = (() => {
       if (!a.correct || a.failedAttempt || a.confidence === "Guessed") {
         r.pending = true;
         r.wins = 0;
-      } else if (r.pending) {
+      } else if (r.pending && !a.assisted && !a.selfAssessed && a.confidence!=="Unsure") {
         r.wins++;
         if (r.wins >= 2) r.pending = false;
       }
@@ -515,13 +516,21 @@ const StudyEngine = (() => {
   }
   function reviewDue(attempts, ids, now = Date.now()) {
     const pending = new Set(redemption(attempts));
+    const runs=new Map();
+    for(const a of attempts){
+      if(!["correct","incorrect"].includes(a.status))continue;
+      const prev=runs.get(a.id), at=Date.parse(a.at);
+      const clean=a.correct&&!a.assisted&&!a.failedAttempt&&!a.selfAssessed&&!["Guessed","Unsure"].includes(a.confidence);
+      if(!clean)runs.delete(a.id);
+      else if(!prev||at-prev.at>=86400000)runs.set(a.id,{at,count:(prev?.count||0)+1});
+    }
     return latest(attempts, ids)
       .filter(
         (a) =>
           pending.has(a.id) ||
           !a.correct ||
           (Number.isFinite(Date.parse(a.at)) &&
-            now - Date.parse(a.at) >= (a.selfAssessed ? 1 : 3) * 86400000),
+            now - Date.parse(a.at) >= (a.selfAssessed||a.assisted||a.failedAttempt||["Guessed","Unsure"].includes(a.confidence)?1:[3,7,14,30][Math.min(3,(runs.get(a.id)?.count||1)-1)]) * 86400000),
       )
       .map((a) => a.id);
   }

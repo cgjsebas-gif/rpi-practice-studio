@@ -6,6 +6,7 @@ window.StudioStem=(()=>{
     int:"∫",sum:"∑",infty:"∞",pi:"π",theta:"θ",to:"→",le:"≤",ge:"≥",cdot:"·",pm:"±",times:"×",ne:"≠",lvert:"|",rvert:"|",lVert:"‖",rVert:"‖",partial:"∂"};
   function formula(src){
     try{
+      src=src.replace(/(?<![a-zA-Z\\])(arctan|arcsin|arccos|sin|cos|tan|cot|csc|sec|ln|log|exp)(?![a-zA-Z])/g,"\\$1");
       if(src.length>800)throw Error();
       // In TeX the shorthand \tfrac12 has two single-digit arguments.
       const ts=src.replace(/\\(?:left|right|big)\b/g,"")
@@ -32,7 +33,7 @@ window.StudioStem=(()=>{
         if(t.startsWith("\\")){
           const k=t.slice(1);
           if(Object.hasOwn(symbols,k))return "<mo>"+symbols[k]+"</mo>";
-          if(/^(ln|arcsin|sin|cos|tan|sec|arctan|lim|log|exp)$/.test(k))return '<mrow><mspace width=".15em"/><mi mathvariant="normal">'+k+'</mi></mrow>';
+          if(/^(ln|arcsin|arccos|sin|cos|tan|sec|csc|cot|arctan|lim|log|exp)$/.test(k))return '<mrow><mspace width=".15em"/><mi mathvariant="normal">'+k+'</mi></mrow>';
           throw Error();
         }
         const tag=/^\d/.test(t)?"mn":/^[a-zA-Z]$/.test(t)?"mi":"mo";
