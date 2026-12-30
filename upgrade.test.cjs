@@ -203,7 +203,7 @@ if (fs.existsSync(__dirname + "/review-missions.js"))
 assert.ok(mc.window.ReviewMissions, "Review missions exist");
 const M = mc.window.ReviewMissions,
   q = [{ id: "a", hub: "limits", subject: "Calculus I", objective: "Limit" }],
-  bad = [{ id: "a", correct: false, status: "incorrect" }];
+  bad = [{ id: "a", at:new Date(Date.now()-90000000).toISOString(), correct: false, status: "incorrect" }];
 const m = M.generate(bad, q, "2026-11-10");
 assert.equal(m.length, 1);
 assert.equal(m[0].completed, false);
@@ -212,7 +212,7 @@ assert.equal(m[0].id, M.generate(bad, q, "2026-11-10")[0].id);
 assert.notEqual(m[0].id, M.generate(bad, q, "2026-11-11")[0].id);
 assert.equal(
   M.generate(
-    [...bad, { id: "a", correct: true, status: "correct" }, { id: "a", correct: true, status: "correct" }],
+    [...bad, { id: "a", correct: true, status: "correct", at:new Date().toISOString() }, { id: "a", correct: true, status: "correct", at:new Date().toISOString() }],
     q,
     "2026-11-10",
   ).length,

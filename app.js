@@ -77,6 +77,7 @@ function bootStudio() {
       "Saved data could not be read. The original is unchanged. Edits will not save until you import a valid backup or reset in Progress; export the recovery copy first.";
   }
   function persist() {
+    if(window.state)window.Lab?.track?.(true);
     if (recoveryBlocked) return;
     try {
       StudioStorage.setItem("rpi-studio-v2", JSON.stringify(state));
@@ -225,11 +226,8 @@ function bootStudio() {
 
       updateMissions(true);
     }
-    for(const id of ids){
-      if((problem(id)?.kind==="pathway"||problem(id)?.checkpoints) && (mode!=="Practice exam" && state.attempts.some(a=>a.id===id&&a.answer===state.drafts[id]?.answer&&a.correct))){
-        if(state.drafts[id])state.drafts[id].answer="";
-      }
-    }
+    // Resuming bypasses start. Parked sessions retain their own drafts.
+    if(mode!=="Practice exam")for(const id of ids)delete state.drafts[id];
     state.session = {
       ids: ids.slice(),
       index: 0,
@@ -280,6 +278,7 @@ function bootStudio() {
     }
   }
   function finish() {
+    window.Lab?.track?.();
     if (!state.session || state.session.completed) return;
     if (isExam()) {
       const graded = E.finishExam(state.session, bank);
@@ -294,6 +293,7 @@ function bootStudio() {
     go("summary");
   }
   function ask(level) {
+    window.Lab?.track?.(true,"hint");
     if (isExam()) return;
     help = help === level ? "" : level;
     if (help) {
@@ -435,7 +435,11 @@ function bootStudio() {
       render();
       return;
     }
+    window.Lab?.track?.(true,feedback.status==="incorrect"?"miss":"");
     let a = {
+      timed:!!state.session?.deadline,
+      transfer:state.session?.mode==="Transfer challenge",
+      activeMs:state.session?.times?.[p.id]?.ms,
       id: p.id,
       attemptId: `session:${state.session?.started || "single"}:${p.id}`,
       assisted:!!state.session?.responses[state.session.index]?.hints?.length,
@@ -449,6 +453,7 @@ function bootStudio() {
       at: new Date().toISOString(),
       sessionStarted: state.session?.started,
     };
+    if(state.lab?.skipped)state.lab.skipped=state.lab.skipped.filter(id=>id!==p.id);
     const existing = state.attempts.findIndex(
       (x) => x.attemptId === a.attemptId,
     );
@@ -468,7 +473,7 @@ function bootStudio() {
       s.responses[s.index] = {
         ...s.responses[s.index],
         status: feedback.status,
-        ...((p.calcForm||p.courseCode)?{answer:a.answer,work:a.work}:{}),
+        answer:a.answer,work:a.work,units:a.units,
         hints: s.responses[s.index]?.hints || [],
       };
     }
@@ -618,10 +623,11 @@ function bootStudio() {
   }
   function renderView() {
     libraryBars.clear();
+    if(["library","mistakes","bookmarks","search","hub"].includes(state.route.page))window.Lab?.indexSignals?.();
     const r = state.route,
       active = r.page;
     if(window.Lab?.waitForChemistry(active,current(),render))return;
-    if(calculusExam() && ["reference","learn","hub","search","coverage","summary","progress","mistakes","bookmarks"].includes(r.page)){
+    if(calculusExam() && r.page!=="practice"){
       $("app").innerHTML='<main class="boot-shell"><h1>Closed-book final in progress</h1><p>Learning resources and results unlock when you finish.</p><p id="timer"></p><button class="primary" onclick="resume()">Resume exam</button> <button onclick="finish()">Finish & review</button></main>';
       tick();
       return;
@@ -700,7 +706,7 @@ function bootStudio() {
       )}</section><section class="panel"><label for="topic-note"><h3>Your notes</h3></label><textarea id="topic-note" rows="7" placeholder="A question, a connection, or a mistake to remember…" oninput="state.notes['${id}']=this.value;persist()">${esc(state.notes[id] || "")}</textarea><p class="small muted">Private to this browser. Included in your exported backup.</p></section></aside></div>`;
   }
   function example(p, i) {
-    return `<article class="example"><span class="eyebrow">EXAMPLE ${i + 1} · ${esc(p.difficulty)}</span><h3>${esc(p.title)}${window.Lab?.variant(p)||""}</h3><p>${p.calcForm?CalculusFinals.math(p.prompt):stem(p.prompt)}</p>${safeVisual(p)}<dl><dt>Given & required</dt><dd>The stated values and conditions above define the problem; solve only for the requested result.</dd><dt>Assumptions</dt><dd>${esc(hub(p.hub).assumptions)}</dd><dt>Principle & symbolic setup</dt><dd>${stem(p.setup)}</dd></dl><button onclick="revealedExamples.has('${p.id}')?revealedExamples.delete('${p.id}'):revealedExamples.add('${p.id}');render()">${revealedExamples.has(p.id) ? "Hide walkthrough" : "Reveal worked solution"}</button>${revealedExamples.has(p.id) ? `<div class="solution"><h4>Calculation / reasoning and result</h4><p class="preline">${p.calcForm ? CalculusFinals.solution(p) : stem(p.solution)}</p><h4>Check & interpret</h4><p>${p.kind === "number" ? `Requested units: ${esc(p.units || "dimensionless")}. Compare signs, dimensional consistency and physical bounds with the setup. ${esc(checkNote(p))}` : "Check the definition and its conditions against each part of the prompt; a correct label should be supported by reasoning."}</p><h4>Common mistake to avoid</h4><p>${stem(hub(p.hub).mistakes[0])}</p></div>` : ""}<button class="text-link" onclick="openProblem('${p.id}')">Try this problem yourself →</button></article>`;
+    return `<article class="example"><span class="eyebrow">EXAMPLE ${i + 1} · ${esc(p.difficulty)}</span><h3>${esc(p.title)}${window.Lab?.variant(p)||""}</h3>${window.Lab?.signal?.(p)||""}<p>${p.calcForm?CalculusFinals.math(p.prompt):stem(p.prompt)}</p>${safeVisual(p)}<dl><dt>Given & required</dt><dd>${esc(p.objective||hub(p.hub).title)} · ${p.subject==="Physics I"?"Identify the system and axes. Track units"+(p.units?" in "+esc(p.units):"")+" throughout.":p.subject.startsWith("Organic")?"Identify the functional groups and follow bond and charge changes through workup.":"Identify the variable, domain and required form before simplifying."}</dd><dt>Assumptions</dt><dd>${esc(hub(p.hub).assumptions)}</dd><dt>Principle & symbolic setup</dt><dd>${stem(p.setup)}</dd></dl><button onclick="revealedExamples.has('${p.id}')?revealedExamples.delete('${p.id}'):revealedExamples.add('${p.id}');render()">${revealedExamples.has(p.id) ? "Hide walkthrough" : "Reveal worked solution"}</button>${revealedExamples.has(p.id) ? `<div class="solution"><h4>Calculation / reasoning and result</h4><p class="preline">${p.calcForm ? CalculusFinals.solution(p) : stem(p.solution)}</p><h4>Check & interpret</h4><p>${p.kind === "number" ? `Requested units: ${esc(p.units || "dimensionless")}. Compare signs, dimensional consistency and physical bounds with the setup. ${esc(checkNote(p))}` : "Check the definition and its conditions against each part of the prompt; a correct label should be supported by reasoning."}</p><h4>Common mistake to avoid</h4><p>${stem(hub(p.hub).mistakes[0])}</p></div>` : ""}<button class="text-link" onclick="openProblem('${p.id}')">Try this problem yourself →</button></article>`;
   }
   function checkNote(p) {
     if(p.courseCode)return p.calculate;
@@ -790,7 +796,7 @@ function bootStudio() {
     if(f.hub!=="All" && (!hub(f.hub) || (f.course!=="All" && hub(f.hub).course!==f.course))) f.hub="All";
     if(f.type==="PHYS 1100 back exam"){ f.source="Back exams"; f.type="All"; }
     if(!pool(f).length)f.source="All";
-    if(!["All","Unseen","Flagged","Needs Review"].includes(f.quick)) f.quick="All";
+    if(!["All","Unseen","Flagged","Needs Review","Unanswered","Incorrect","Uncertain"].includes(f.quick)) f.quick="All";
     const list=pool(f);
     if(!list.some(p=>p.difficulty===f.difficulty))f.difficulty="All";
     if(!list.some(p=>(f.difficulty==="All" || p.difficulty===f.difficulty) && p.type===f.type))f.type="All";
@@ -815,7 +821,7 @@ function bootStudio() {
     const query=document.getElementById("library-query");
     if(query)state.filters.query=query.value;
     const rows=filtered(), ids=(window.Lab?.mix(rows)||rows).map(p=>p.id);
-    if(ids.length)start(ids,"Filtered practice");
+    if(ids.length){if(window.Lab?.preview)Lab.preview(ids);else start(ids,"Filtered practice")}
     else refreshFilters();
   }
   const libraryBars=new Map();
@@ -825,7 +831,7 @@ function bootStudio() {
       libraryBars.set(p.hub,`<div class="mastery"><label>Topic mastery · ${m.correct}/${m.total} <progress value="${m.correct}" max="${m.total||1}"></progress></label></div>`);
     }
     const coverage=libraryBars.get(p.hub);
-    return `<article class="problem-row" style="--course:${window.Arcade?.color(p.subject)||'inherit'}"><div><div class="eyebrow">${esc(p.subject)} / ${esc(hub(p.hub).title)}</div><h3>${esc(p.title)}${window.Lab?.variant(p)||""}</h3><p>${p.calcForm?CalculusFinals.math(p.prompt):stem(p.prompt)}</p>${state.theme==="arcade"&&state.route.page==="library"?coverage:""}<div class="tags"><span data-pips="${"◆".repeat(({Foundation:1,Core:2,Integration:3,Foundational:1,"Exam-Level":2,Challenge:3})[p.difficulty]||1)}">${esc(p.difficulty)}</span><span>${esc(p.type)}</span>${(p.paper||p.calcForm)?"<span>Final prep</span>":p.sourceId?"<span>Back exam</span>":""}<span>~${p.minutes} min</span>${state.crucial.includes(p.id) ? "<span>⚑ Crucial</span>" : ""}</div></div><button onclick="openProblem('${p.id}')">Practice →</button></article>`;
+    return `<article class="problem-row" style="--course:${window.Arcade?.color(p.subject)||'inherit'}"><div><div class="eyebrow">${esc(p.subject)} / ${esc(hub(p.hub).title)}</div><h3>${esc(p.title)}${window.Lab?.variant(p)||""}</h3>${window.Lab?.signal?.(p)||""}<p>${p.calcForm?CalculusFinals.math(p.prompt):stem(p.prompt)}</p>${state.theme==="arcade"&&state.route.page==="library"?coverage:""}<div class="tags"><span data-pips="${"◆".repeat(({Foundation:1,Core:2,Integration:3,Foundational:1,"Exam-Level":2,Challenge:3})[p.difficulty]||1)}">${esc(p.difficulty)}</span><span>${esc(p.type)}</span>${(p.paper||p.calcForm)?"<span>Final prep</span>":p.sourceId?"<span>Back exam</span>":""}<span>~${p.minutes} min</span>${state.crucial.includes(p.id) ? "<span>⚑ Crucial</span>" : ""}</div></div><button onclick="openProblem('${p.id}')">Practice →</button></article>`;
   }
   function library() {
     normalizeFilters();
@@ -1053,16 +1059,17 @@ function bootStudio() {
     }
   }
   function finalReview(p,r){
-    if(state.session.completed && r.answer && p.checkpoints)return '<details><summary>Review my steps</summary>'+stem(p.prompt)+CalcSteps.history(p,r.answer,false,true)+'<p class="preline">'+esc(r.work)+'</p><details><summary>Reveal worked solution</summary><p class="preline">'+stem(p.solution)+'</p></details></details>';
-    if(state.session.completed && r.answer && p.kind==="pathway")return '<details><summary>Review my steps</summary>'+ReactionSteps.saved(p,r.answer)+'<details><summary>Reveal worked solution</summary>'+stem(p.solution)+ReactionSteps.solutions(p)+'</details></details>';
+    if(state.session.completed && r.answer && p.checkpoints)return '<details><summary>Review my steps</summary><div class="compare"><section>'+stem(p.prompt)+CalcSteps.history(p,r.answer,false,true)+'<p class="preline">'+esc(r.work)+'</p></section><details><summary>Reveal worked solution</summary><p class="preline">'+stem(p.solution)+'</p></details></div></details>';
+    if(state.session.completed && r.answer && p.kind==="pathway")return '<details><summary>Review my steps</summary><div class="compare"><section>'+ReactionSteps.saved(p,r.answer)+'</section><details><summary>Reveal worked solution</summary>'+stem(p.solution)+ReactionSteps.solutions(p)+'</details></div></details>';
     if(state.session.completed && r.answer && ["mechanism","molecule"].includes(p.kind)){
       const mine=p.kind==="mechanism"?MechanismStudio.savedAnswer(p,r.answer):MoleculeStudio.decode(r.answer).map(s=>MoleculeStudio.svg(s.smiles)).join("");
-      return '<details><summary>Review my drawing</summary>'+mine+'<details><summary>Reveal worked solution</summary>'+stem(p.solution)+MoleculeStudio.solutions(p)+MechanismStudio.solutions(p)+'</details></details>';
+      return '<details><summary>Review my drawing</summary><div class="compare"><section>'+mine+'</section><details><summary>Reveal worked solution</summary>'+stem(p.solution)+MoleculeStudio.solutions(p)+MechanismStudio.solutions(p)+'</details></div></details>';
     }
     if(p.courseCode && state.session.completed && r.answer)
-      return `<details><summary>Review my work</summary><p>${stem(p.prompt)}</p>${safeVisual(p)}${(p.options||[]).map(o=>"<p>"+stem(o.label)+"</p>").join("")}<p class="preline">${esc(r.work)}</p><p>Your answer · ${esc(r.answer)}</p><details><summary>Reveal worked solution</summary><p class="preline">${stem(p.explanation)}</p></details></details>`;
-    if(!p.calcForm || !state.session.completed || !r.answer)return "";
-    return `<details><summary>Review my work</summary><p>${p.calcForm?CalculusFinals.math(p.prompt):stem(p.prompt)}</p>${safeVisual(p)}<p class="preline">${esc(r.work)}</p><p>Your answer · ${esc(r.answer)}</p><details><summary>Reveal worked solution</summary><p>${CalculusFinals.solution(p)}</p></details></details>`;
+      return `<details><summary>Review my work</summary><div class="compare"><section><p>${stem(p.prompt)}</p>${safeVisual(p)}${(p.options||[]).map(o=>"<p>"+stem(o.label)+"</p>").join("")}<p class="preline">${esc(r.work)}</p><p>Your answer · ${esc(r.answer)}</p></section><details><summary>Reveal worked solution</summary><p class="preline">${stem(p.explanation)}</p></details></div></details>`;
+    if(!state.session.completed||!r.answer)return "";
+    if(!p.calcForm)return `<details><summary>Compare work</summary><div class="compare"><section><b>Your answer</b><p>${esc(r.answer)} ${esc(r.units||"")}</p><p class="preline">${esc(r.work||"")}</p></section><section><b>Worked solution</b><p>${stem(p.solution||p.explanation||p.calculate||"Review the original question and its solution.")}</p></section></div></details>`;
+    return `<details><summary>Review my work</summary><div class="compare"><section><p>${p.calcForm?CalculusFinals.math(p.prompt):stem(p.prompt)}</p>${safeVisual(p)}<p class="preline">${esc(r.work)}</p><p>Your answer · ${esc(r.answer)}</p></section><details><summary>Reveal worked solution</summary><p>${CalculusFinals.solution(p)}</p></details></div></details>`;
   }
   function summary() {
     let s = state.session;
@@ -1117,8 +1124,8 @@ function bootStudio() {
     const ms=misses().filter(m=>state.filters.course==="All"||m.h.course===state.filters.course);
     const topics=new Set(ms.map(m=>m.h.id));
     const targets=bank.filter(p=>topics.has(p.hub)).map(p=>p.id);
-    return `${heading("MAKE THE HARD PART USEFUL", "Your mistake review.", "Needs Review includes missed answers and spaced checks after 1–30 days depending on assistance, confidence and retention. Earlier attempts remain in Progress.")}<div class="actions"><button class="primary" ${!ids.length ? "disabled" : ""} onclick="start(shuffle(JSON.parse(this.dataset.ids)),'Mistake review')" data-ids='${esc(JSON.stringify(ids))}' aria-label="Retry missed problems (${ids.length})">Retry missed problems (${ids.length})</button><button ${!ms.length ? "disabled" : ""} onclick="start(shuffle(JSON.parse(this.dataset.ids)).slice(0,15),'Targeted concept quiz')" data-ids='${esc(JSON.stringify(targets))}' aria-label="Generate targeted quiz">Generate targeted quiz</button></div><div class="filters">${courseFilter("go('mistakes')")}</div>${quickFilters()}${bank
-      .filter((p) => within(p) && quickMatch(p,due))
+    return `${heading("MAKE THE HARD PART USEFUL", "Your mistake review.", "Needs Review includes missed answers and spaced checks after 1–30 days depending on assistance, confidence and retention. Clear a miss with two independent wins, including one at least 24 hours after the miss. Earlier attempts remain in Progress.")}<div class="actions"><button class="primary" ${!ids.length ? "disabled" : ""} onclick="start(shuffle(JSON.parse(this.dataset.ids)),'Mistake review')" data-ids='${esc(JSON.stringify(ids))}' aria-label="Retry missed problems (${ids.length})">Retry missed problems (${ids.length})</button><button ${!ms.length ? "disabled" : ""} onclick="start(shuffle(JSON.parse(this.dataset.ids)).slice(0,15),'Targeted concept quiz')" data-ids='${esc(JSON.stringify(targets))}' aria-label="Generate targeted quiz">Generate targeted quiz</button></div><div class="filters">${courseFilter("go('mistakes')")}</div>${quickFilters()}${bank
+      .filter((p) => within(p) && (due.has(p.id)||state.lab?.skipped?.includes(p.id)) && quickMatch(p,due))
       .map(problemRow)
       .join(
         "",
@@ -1130,10 +1137,10 @@ function bootStudio() {
         problemIds.includes(id),
       ),
     );
-    return `${heading("YOUR REVIEW SHELF", "Keep important ideas close.", "Saved explanations, questions and crucial review problems.")}<h2>Explanations (${state.topicBookmarks.filter((id) => hub(id)).length})</h2><div class="topic-grid">${state.topicBookmarks.map(hub).filter(Boolean).map(card).join("") || '<p class="muted">Bookmark an explanation from any learning hub.</p>'}</div><h2>Problems (${ids.size})</h2>${
+    return `${heading("YOUR REVIEW SHELF", "Keep important ideas close.", "Saved explanations, questions and crucial review problems.")}<h2>Explanations (${state.topicBookmarks.filter((id) => hub(id)).length})</h2><div class="topic-grid">${state.topicBookmarks.map(hub).filter(Boolean).map(card).join("") || '<p class="muted">Bookmark an explanation from any learning hub.</p>'}</div><h2>Problems (${ids.size})</h2>${quickFilters()}${
       ids.size
         ? bank
-            .filter((p) => ids.has(p.id))
+            .filter((p) => ids.has(p.id)&&quickMatch(p))
             .map(problemRow)
             .join("")
         : empty(
@@ -1143,6 +1150,13 @@ function bootStudio() {
             "go('library')",
           )
     }`;
+  }
+  let searchRows=[];
+  window.moreSearch=(button,n)=>{
+    button.outerHTML=searchChunk(n);
+  };
+  function searchChunk(n){
+    return searchRows.slice(n,n+100).map(problemRow).join("")+(n+100<searchRows.length?`<button onclick="moreSearch(this,${n+100})">Show next ${Math.min(100,searchRows.length-n-100)} results</button>`:"");
   }
   function searchPage() {
     let q = searchQuery.toLowerCase().trim(),
@@ -1156,7 +1170,7 @@ function bootStudio() {
             matches(p,normalizeTerm(q).split(/\s+/)),
           )
         : [];
-    return `${heading("GLOBAL SEARCH", q ? `Results for “${searchQuery}”` : "Search your study space.", `${hs.length} topics and ${ps.length} problems match.`)}<button onclick="searchQuery='';go('search')">Clear search</button>${hs.length ? `<h2>Topics, equations & concepts</h2><div class="topic-grid">${hs.map(card).join("")}</div>` : ""}${ps.length ? `<h2>Problems</h2>${ps.map(problemRow).join("")}` : ""}${!hs.length && !ps.length ? empty(q ? "No matching results." : "Enter a topic or concept above.", q ? "Try “torque”, “pKa”, “flow”, or a phrase from a problem." : "Search covers explanations, equations, glossary terms and problem descriptions.", "", "") : ""}`;
+    searchRows=ps;return `${heading("GLOBAL SEARCH", q ? `Results for “${searchQuery}”` : "Search your study space.", `${hs.length} topics and ${ps.length} problems match.`)}<button onclick="searchQuery='';go('search')">Clear search</button>${hs.length ? `<h2>Topics, equations & concepts</h2><div class="topic-grid">${hs.map(card).join("")}</div>` : ""}${ps.length ? `<h2>Problems</h2>${searchChunk(0)}` : ""}${!hs.length && !ps.length ? empty(q ? "No matching results." : "Enter a topic or concept above.", q ? "Try “torque”, “pKa”, “flow”, or a phrase from a problem." : "Search covers explanations, equations, glossary terms and problem descriptions.", "", "") : ""}`;
   }
   let refQuery = state.referenceQuery;
   function reference() {
@@ -1456,15 +1470,19 @@ function bootStudio() {
   }
   function quickMatch(p,due) {
     const q = state.filters.quick || "All";
+    if(["Unanswered","Incorrect","Uncertain"].includes(q)){
+      const last=state.attempts.findLast(a=>a.id===p.id);
+      return q==="Unanswered"?!!(state.lab?.skipped?.includes(p.id)||last?.status==="self"||!last&&state.drafts[p.id]):q==="Incorrect"?last?.status==="incorrect":["Guessed","Unsure"].includes(last?.confidence);
+    }
     return (
       q === "All" ||
-      (q === "Unseen" && !state.attempts.some((a) => a.id === p.id)) ||
+      (q === "Unseen" && !state.lab?.skipped?.includes(p.id) && !state.drafts[p.id] && !state.attempts.some((a) => a.id === p.id)) ||
       (q === "Flagged" && state.crucial.includes(p.id)) ||
       (q === "Needs Review" && (due||new Set(missedIds())).has(p.id))
     );
   }
   function quickFilters() {
-    return `${redemptionButton()}<div class="quick-filters" role="group" aria-label="Question status">${["All", "Unseen", "Flagged", "Needs Review"].map((q) => `<button aria-pressed="${(state.filters.quick || "All") === q}" onclick="state.filters.quick='${q}';persist();render()">${q}</button>`).join("")}</div>`;
+    return `${redemptionButton()}<div class="quick-filters" role="group" aria-label="Question status">${["All", "Unseen", "Flagged", "Needs Review", "Unanswered", "Incorrect", "Uncertain"].map((q) => `<button aria-pressed="${(state.filters.quick || "All") === q}" onclick="state.filters.quick='${q}';persist();render()">${q}</button>`).join("")}</div>`;
   }
   function masteryBar(h) {
     const m = E.mastery(state.attempts, h.problems);

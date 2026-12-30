@@ -3,7 +3,8 @@ const a=(attemptId,correct,confidence='Confident')=>({id:'q',attemptId,correct,s
 assert.equal(typeof E.redemption,'function');
 assert.deepEqual(E.redemption([a('1',false),a('2',true)]),['q']);
 assert.deepEqual(E.redemption([a('1',false),a('2',true),a('2',true)]),['q']);
-assert.deepEqual(E.redemption([a('1',false),a('2',true),a('3',true)]),[]);
+assert.deepEqual(E.redemption([a('1',false),a('2',true),a('3',true)]),['q']);
+assert.deepEqual(E.redemption([{...a('1',false),at:new Date(Date.now()-86400001).toISOString()},a('2',true),a('3',true)]),[]);
 assert.deepEqual(E.redemption([a('1',true,'Guessed')]),['q']);
 assert.deepEqual(E.redemption([a('1',false),a('2',true),a('3',false),a('4',true)]),['q']);
 assert(E.reviewDue([a('1',true,'Guessed')],['q']).includes('q'));

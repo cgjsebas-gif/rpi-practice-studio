@@ -313,6 +313,7 @@ window.MechanismStudio = (() => {
     const previous = document.activeElement,
       dialog = document.createElement("dialog");
     dialog.id = "mechanism-dialog";
+    const redo=new WeakMap();
     dialog.className = "molecule-dialog mechanism-dialog";
     dialog.setAttribute(
       "aria-label",
@@ -340,7 +341,7 @@ window.MechanismStudio = (() => {
               graph: row.graph,
             },
         pts = anchors(step.graph);
-      dialog.innerHTML = `<div class="molecule-dialog-head"><h2>${graded ? "Mechanism arrows" : "Electron-flow scratchpad"}</h2><button type="button" data-action="cancel">Cancel</button></div><p>Arrows show electrons moving, not atoms. Full head = an electron pair (2e⁻); fishhook = one electron (1e⁻). An atom source represents its lone pair or radical; a bond source represents bonding electrons.</p><label for="flow-step">Step</label><select id="flow-step">${data.steps.map((_, i) => `<option value="${i}" ${i === index ? "selected" : ""}>${i + 1}. ${esc(graded ? p.mechanismSteps[i].title : "Scratch step " + (i + 1))}</option>`).join("")}</select><h3>${esc(step.title)}</h3><p>${esc(step.instruction)}</p><div class="flow-tools"><label>Arrow type <select id="flow-electrons"><option value="2" ${electrons === 2 ? "selected" : ""}>Pair · full head · 2e⁻</option><option value="1" ${electrons === 1 ? "selected" : ""}>Fishhook · 1e⁻</option></select></label><button type="button" data-action="undo" ${row.arrows.length ? "" : "disabled"}>Undo last arrow</button><button type="button" data-action="reset-source">Cancel selection</button></div><p id="flow-status" role="status">${source ? "Source selected: " + esc(source) + ". Choose the destination." : "Choose an electron source on an atom/bond, then its destination."}</p><button type="button" data-action="zoom">Diagram size: ${Math.round(zoom * 100)}%</button><div id="flow-drawing" style="--flow-zoom:${zoom}">${drawing(step.graph, row.arrows, true, source)}</div><div class="flow-selects"><label>Electron source<select id="flow-from"><option value="">Choose source…</option>${pts.map((a) => `<option value="${esc(a.id)}" ${source === a.id ? "selected" : ""}>${esc(a.name)}</option>`).join("")}</select></label><label>Electron destination<select id="flow-to"><option value="">Choose destination…</option>${pts.map((a) => `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join("")}</select></label><button type="button" data-action="add">Add arrow</button></div><ol class="flow-arrow-list">${row.arrows.map((a, i) => `<li>${esc(a.from)} → ${esc(a.to)} · ${a.electrons}e⁻ <button type="button" data-flip="${i}" aria-label="Bend arrow ${i + 1} the other way">Flip curve</button> <button type="button" data-delete="${i}" aria-label="Delete arrow ${i + 1}">Delete</button></li>`).join("")}</ol>${!graded ? '<details><summary>Change structure or add a step</summary><p>Loading SMILES replaces this step and clears its arrows. The scratch view shows connectivity; check stereochemistry in the molecule editor.</p><label>Step structure (SMILES)<input id="flow-smiles" placeholder="Example: CCBr.[OH-]" autocomplete="off" spellcheck="false"></label><button type="button" data-action="load">Load this step</button><button type="button" data-action="step" ' + (data.steps.length >= 6 ? "disabled" : "") + ">Add next step</button></details>" : ""}<p class="small">${graded ? "Arrow endpoints, direction and electron counts are checked after saving and submitting. Curvature, prose and 3D geometry are not graded." : "Scratch arrows are not chemically graded. Displayed dots represent an available lone pair, not a complete Lewis-dot count. Use explicit H in SMILES when a transfer requires selecting that hydrogen."}</p><div class="actions"><button type="button" class="primary" data-action="save">Save arrows</button></div>`;
+      dialog.innerHTML = `<div class="molecule-dialog-head"><h2>${graded ? "Mechanism arrows" : "Electron-flow scratchpad"}</h2><button type="button" data-action="cancel">Cancel</button></div><p>Arrows show electrons moving, not atoms. Full head = an electron pair (2e⁻); fishhook = one electron (1e⁻). An atom source represents its lone pair or radical; a bond source represents bonding electrons.</p><label for="flow-step">Step</label><select id="flow-step">${data.steps.map((_, i) => `<option value="${i}" ${i === index ? "selected" : ""}>${i + 1}. ${esc(graded ? p.mechanismSteps[i].title : "Scratch step " + (i + 1))}</option>`).join("")}</select><h3>${esc(step.title)}</h3><p>${esc(step.instruction)}</p><div class="flow-tools"><label>Arrow type <select id="flow-electrons"><option value="2" ${electrons === 2 ? "selected" : ""}>Pair · full head · 2e⁻</option><option value="1" ${electrons === 1 ? "selected" : ""}>Fishhook · 1e⁻</option></select></label><button type="button" data-action="undo" ${row.arrows.length ? "" : "disabled"}>Undo last arrow</button><button type="button" data-action="redo" ${redo.has(row)?"":"disabled"}>Redo</button><button type="button" data-action="reset-source">Cancel selection</button></div><p id="flow-status" role="status">${source ? "Source selected: " + esc(source) + ". Choose the destination." : "Choose an electron source on an atom/bond, then its destination."}</p><button type="button" data-action="zoom">Diagram size: ${Math.round(zoom * 100)}%</button><div id="flow-drawing" style="--flow-zoom:${zoom}">${drawing(step.graph, row.arrows, true, source)}</div><div class="flow-selects"><label>Electron source<select id="flow-from"><option value="">Choose source…</option>${pts.map((a) => `<option value="${esc(a.id)}" ${source === a.id ? "selected" : ""}>${esc(a.name)}</option>`).join("")}</select></label><label>Electron destination<select id="flow-to"><option value="">Choose destination…</option>${pts.map((a) => `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join("")}</select></label><button type="button" data-action="add">Add arrow</button></div><ol class="flow-arrow-list">${row.arrows.map((a, i) => `<li>${esc(a.from)} → ${esc(a.to)} · ${a.electrons}e⁻ <button type="button" data-flip="${i}" aria-label="Bend arrow ${i + 1} the other way">Flip curve</button> <button type="button" data-delete="${i}" aria-label="Delete arrow ${i + 1}">Delete</button></li>`).join("")}</ol>${!graded ? '<details><summary>Change structure or add a step</summary><p>Loading SMILES replaces this step and clears its arrows. The scratch view shows connectivity; check stereochemistry in the molecule editor.</p><label>Step structure (SMILES)<input id="flow-smiles" placeholder="Example: CCBr.[OH-]" autocomplete="off" spellcheck="false"></label><button type="button" data-action="load">Load this step</button><button type="button" data-action="step" ' + (data.steps.length >= 6 ? "disabled" : "") + ">Add next step</button></details>" : ""}<p class="small">${graded ? "Arrow endpoints, direction and electron counts are checked after saving and submitting. Curvature, prose and 3D geometry are not graded." : "Scratch arrows are not chemically graded. Displayed dots represent an available lone pair, not a complete Lewis-dot count. Use explicit H in SMILES when a transfer requires selecting that hydrogen."}</p><div class="actions"><button type="button" class="primary" data-action="save">Save arrows</button></div>`;
       const head=dialog.querySelector(".molecule-dialog-head");
       const expand=document.createElement("button");
       expand.type="button";expand.textContent=dialog.classList.contains("lab-wide")?"Restore":"Full screen";
@@ -370,7 +371,7 @@ window.MechanismStudio = (() => {
           status("That arrow is already present.");
           return;
         }
-        row.arrows.push(a);
+        redo.delete(row);row.arrows.push(a);
         source = "";
         render();
         dialog.querySelector("#flow-from").focus({ preventScroll: true });
@@ -424,7 +425,10 @@ window.MechanismStudio = (() => {
                   render();
                   break;
                 case "undo":
-                  row.arrows.pop();
+                  if(row.arrows.length)redo.set(row,row.arrows.pop());
+                  source="";render();break;
+                case "redo":
+                  if(redo.has(row)){row.arrows.push(redo.get(row));redo.delete(row)}
                   source = "";
                   render();
                   break;
@@ -440,6 +444,7 @@ window.MechanismStudio = (() => {
                     { makeHydrogenExplicit: true },
                   );
                   mol.validate();
+                  redo.delete(row);
                   row.graph = fromMolecule(mol);
                   row.arrows = [];
                   source = "";

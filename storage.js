@@ -63,7 +63,7 @@ window.StudioStorage = (() => {
     const disk=validate(JSON.parse(raw));
     for(const name of keys){
       if(disk.domains[name]===base.domains[name])continue;
-      if(envelope.domains[name]!==base.domains[name] || (name===writing || name==="rpi-studio-v2" && (name in base.domains || !writing))){
+      if(envelope.domains[name]!==base.domains[name] || (name===writing || name==="rpi-orbitarium-v1" || name==="rpi-studio-v2" && (name in base.domains || !writing))){
         conflict=true;
         message="Another tab changed your progress. This tab is paused. Export this copy in Backup & restore, then reload to use the other tab’s changes.";
         notify();
@@ -113,13 +113,21 @@ window.StudioStorage = (() => {
     isBlocked() {
       return blocked;
     },
+    previousDate(){
+      try{const t=JSON.parse(localStorage.getItem("rpi-studio-recovery")).at;return t?" Saved "+new Date(t).toLocaleString():""}catch{return ""}
+    },
+    previous(){
+      try{return validate(JSON.parse(localStorage.getItem("rpi-studio-recovery")).previous)}
+      catch{return null}
+    },
     replace(value) {
       const next = validate(value);
+      if(!blocked)refresh();
       if(conflict)throw Error(message);
       // A restore is successful only when both recovery and replacement are durable.
       localStorage.setItem(
         "rpi-studio-recovery",
-        JSON.stringify({ previous: envelope, originals }),
+        JSON.stringify({ previous: envelope, originals, at:Date.now() }),
       );
       localStorage.setItem(key, JSON.stringify(next));
       envelope = next;

@@ -377,6 +377,16 @@ const StudyEngine = (() => {
         completed: !!z.completed,
         mode: str(z.mode, 30),
       };
+      delete s.session.times;
+      if(z.times&&typeof z.times==="object"){
+        s.session.times={};
+        for(const id of z.ids){
+          const t=z.times[id];
+          if(!Number.isFinite(t?.ms)||t.ms<0)continue;
+          s.session.times[id]={ms:t.ms};
+          for(const k of ["hint","miss"])if(Number.isFinite(t[k])&&t[k]>=0&&t[k]<=t.ms)s.session.times[id][k]=t[k];
+        }
+      }
       if(z.calcDrafts!==undefined){
         s.session.calcDrafts={};
         for(const id of z.ids){
@@ -467,7 +477,7 @@ const StudyEngine = (() => {
         status: response.status,
         correct: response.status === "correct",
         at: new Date(now).toISOString(),
-        sessionStarted: session.started,
+        sessionStarted: session.started,timed:true,activeMs:session.times?.[id]?.ms,
       });
     });
     return attempts;
@@ -501,9 +511,10 @@ const StudyEngine = (() => {
       if (!a.correct || a.failedAttempt || a.confidence === "Guessed") {
         r.pending = true;
         r.wins = 0;
+        r.missedAt=Date.parse(a.at);
       } else if (r.pending && !a.assisted && !a.selfAssessed && a.confidence!=="Unsure") {
         r.wins++;
-        if (r.wins >= 2) r.pending = false;
+        if (r.wins >= 2 && Date.parse(a.at)-r.missedAt>=86400000) r.pending = false;
       }
       rows.set(a.id, r);
     });

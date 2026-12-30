@@ -209,6 +209,25 @@ window.StudioBackup = (() => {
           "Restore could not be saved. Current data was not replaced. Free browser storage and try again.";
       }
     };
+    const previousCopy=StudioStorage.previous?.();
+    if(previousCopy){
+      const undo=document.createElement("button");
+      undo.textContent="Undo last restore · preview previous data";
+      undo.onclick=()=>{
+        selection++;pending=null;restore.disabled=true;
+        try{
+          pending=validate(previousCopy);
+          for(const name of Object.keys(pending.domains)){
+            if(!Object.hasOwn(previousCopy.domains,name))delete pending.domains[name];
+          }
+          const progress=JSON.parse(previousCopy.domains["rpi-studio-v2"]||"{}");
+          const galaxy=JSON.parse(previousCopy.domains["rpi-orbitarium-v1"]||"{}");
+          status.textContent=`Previous snapshot · ${progress.attempts?.length||0} attempts · ${galaxy.planets?.length||0} planets. Replace current data to undo.${StudioStorage.previousDate() }`;
+          restore.disabled=false;
+        }catch(e){pending=null;status.textContent=e.message}
+      };
+      d.append(undo);
+    }
     d.showModal();
   }
   return { validate, orbit, open };
