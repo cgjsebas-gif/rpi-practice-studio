@@ -49,3 +49,13 @@ dialog.molecule-dialog.lab-wide{width:100vw;height:100dvh;max-height:100dvh;max-
 .molecule-dialog.lab-wide .molecule-dialog-head{flex-wrap:wrap}
 .molecule-dialog.lab-wide #molecule-editor{height:min(55dvh,700px)}
 
+
+.deck-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));align-items:center;gap:.8rem}
+.deck-grid svg{width:100%;max-height:240px}
+.deck-grid select,.deck-grid label,.deck-task input{display:block;width:100%;min-width:0}
+.deck-task .reagent{display:block;text-align:left;margin:.7rem 0;width:100%;line-height:1.6}
+.deck-task [hidden]{display:none!important}
+.deck-task [role=status]{margin:1rem 0}
+.deck-task h3{line-height:1.6}
+.lab-modal:has(.deck-grid){margin:auto;overscroll-behavior:contain}
+

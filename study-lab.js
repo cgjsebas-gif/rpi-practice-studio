@@ -24,7 +24,7 @@ window.Lab=(()=>{
  const scripts=new Map();
  function load(file){
    if(!scripts.has(file))scripts.set(file,new Promise((ok,fail)=>{
-     const s=document.createElement("script");s.src=file+".js?v=studio58";
+     const s=document.createElement("script");s.src=file+".js?v=studio59";
      s.onload=ok;s.onerror=()=>{scripts.delete(file);fail(Error(file))};document.head.append(s);
    }));
    return scripts.get(file);
@@ -64,7 +64,7 @@ window.Lab=(()=>{
    }
    const plans=list(r.plans).filter(v=>courses.includes(v?.course)&&/^\d{4}-\d\d-\d\d$/.test(v.date)&&Number.isInteger(v.minutes)&&v.minutes>0&&v.minutes<=480);
    const presets=list(r.presets).filter(v=>typeof v?.name==="string"&&v.filters).map(v=>({name:v.name,filters:StudyEngine.sanitize({attempts:[],saved:[],crucial:[],filters:v.filters},[...valid],[...topics]).filters}));
-   return {plans,presets,sessions,errors:list(r.errors).filter(x=>valid.has(x?.id)&&mistakes.includes(x.tag)&&Number.isFinite(x.time)),recall:record(r.recall),scene:String(r.scene||""),discoveries:list(r.discoveries).filter(x=>typeof x==="string"),lines:record(r.lines),schedule:list(r.schedule).filter(v=>valid.has(v?.id)&&Number.isFinite(v.time))};
+   return {plans,presets,sessions,errors:list(r.errors).filter(x=>valid.has(x?.id)&&mistakes.includes(x.tag)&&Number.isFinite(x.time)),models:record(r.models),routes:record(r.routes),recall:record(r.recall),scene:String(r.scene||""),discoveries:list(r.discoveries).filter(x=>typeof x==="string"),lines:record(r.lines),schedule:list(r.schedule).filter(v=>valid.has(v?.id)&&Number.isFinite(v.time))};
  }
  function prepare(s){
    s.lab??=clean({},new Set(ids.keys()),new Set());
@@ -266,49 +266,86 @@ window.Lab=(()=>{
  }
 
 
- const recallCards=[
- ["Differentiate ln(1 + x²).","2x/(1+x²), by the chain rule."],
- ["Integrate x eˣ dx.","x eˣ − eˣ + C, using parts."],
- ["Give the work of a constant force at angle θ to displacement d.","Fd cos θ. Only the parallel component contributes."],
- ["Give the angular momentum of a particle about the origin.","r × mv, with r measured from the origin."],
- ["Which conditions favor SN2 on an unhindered primary bromide?","A strong, unhindered nucleophile in a polar aprotic solvent, e.g. NaCN in DMSO."],
- ["How does hydroboration–oxidation add water across propene?","BH₃·THF then H₂O₂/OH⁻ gives syn addition with OH at the terminal carbon."],
- ["State the ratio test when the limiting absolute ratio is one.","Inconclusive. Compare the harmonic series with the reciprocal squares."],
- ["Give the series for ln(1+x) through degree four.","x − x²/2 + x³/3 − x⁴/4. Integrate the geometric expansion of 1/(1+x)."],
- ["Which reagent converts an acid chloride to a ketone by methyl transfer?","Lithium dimethylcuprate. Excess methyl Grignard would add again."],
- ["How do you favor the kinetic enolate of an unsymmetrical ketone?","Add ketone to LDA at −78 °C and trap promptly. The less hindered site typically reacts faster."]
- ];
- function recall(i){
-   const [q,a]=recallCards[i];
-   modal(courses[Math.floor(i/2)]+" · Recall",`<p>${esc(q)}</p><details><summary>Reveal after answering</summary><p>${esc(a)}</p>${btn("again:"+i,"Review again")} ${btn("known:"+i,"Recalled")}</details><p>${Number(db().recall[i])||0} successful recalls · separate from graded progress</p>`);
- }
- const routes=[
- ["Buta-1,3-diene → 1-bromobut-2-ene by ionic 1,4 addition",["Br₂","HBr without peroxides","H₂ / Pd"],1,"Trap a delocalized cation","Supply a proton and a bromide ion. Br₂ installs two bromines."],
- ["Benzaldehyde → PhCH(OH)CN",["Cyanide addition then protonation","NaBH₄ then water","Methylmagnesium bromide then water"],0,"Addition to an aromatic aldehyde","Account for the extra carbon and nitrogen in the product."],
- ["Butan-2-one → 3-methylpent-1-yn-3-ol",["NaBH₄ then water","H₂ / Pd","Sodium acetylide then water"],2,"Construct a propargylic alcohol","The product needs a new carbon–carbon bond to a two-carbon alkyne."]
- ];
- function synthesis(i){
-   const [q,options,key,title,hint]=routes[i],p=bank.find(x=>x.title===title&&x.path);
-   const d=modal("Synthesis lab",`<p>Choose a reagent sequence, then draw the intermediates and electron flow.</p><h3>${esc(q)}</h3>${options.map((o,j)=>btn("choice",o,`data-choice="${j}"`)).join("")}<p role="status"></p>`);
-   d.querySelectorAll("[data-choice]").forEach(b=>b.onclick=()=>{
-     if(+b.dataset.choice!==key){d.querySelector("p[role]").textContent=hint;return}
-     d.close();start([p.id],"Synthesis lab");
+
+ const names={synthesis:"Synthesis",physics:"Physics",recall:"Rapid recall"};
+ const topic=id=>hubs.find(h=>h.id===id);
+ const scopeFor=page=>page==="hub"?state.route.id:"";
+ const list=(kind,id)=>LabDecks[kind].map((x,i)=>({...x,i})).filter(x=>!id||x.hub===id);
+ const done=(kind,i)=>kind==="recall"?Number(db().recall[i])>0:kind==="physics"?!!db().models[i]:state.attempts.some(a=>a.correct&&a.id===LabDecks.synthesis[i].id&&a.sessionStarted>=db().routes[a.id]);
+ function tools(scope=""){
+   const groups=Object.keys(names).map(kind=>{
+     const n=list(kind,scope).length;
+     return n?btn("deck:"+kind,names[kind]+" · "+n,`data-scope="${esc(scope)}"`):"";
    });
+   return panel("Practice labs",`<div class="deck-grid">${groups.join("")}</div><small>Choose a hub or practice across topics. Synthesis opens a graded drawing session. Physics and recall track progress separately.</small>`);
  }
- function forces(){
-   const d=modal("Force & torque lab",`<p>A crate slides right on rough horizontal ground. A rope pulls up and right at 30° with 20 N. Place each force by choosing its direction counterclockwise from +x.</p>
-   <svg viewBox="0 0 260 205" width="300" style="max-width:100%" aria-label="Free-body diagram"><path stroke="currentColor" fill="none" d="M5 128H255 M102 128V74H158V128Z"/><g></g></svg>
-   <div class="lab-grid">${["Pull","Weight","Normal","Friction"].map(t=>`<label>${t}<select><option value="">Choose</option>${[0,30,60,90,150,180,240,270,330].map(a=>`<option value="${a}">${a}°</option>`).join("")}</select></label>`).join("")}</div>
-   <p>Now apply just the pull at the right end of a horizontal 2 m bar pivoted at its left end. Give the signed torque about the pivot, CCW positive.</p>${["Pull x (N)","Pull y (N)","Torque (N·m)"].map(t=>`<label>${t}<input type="number" step="any"></label>`).join("")}${btn("force","Check model")}<p role="status"></p>`);
-   const picks=[...d.querySelectorAll("select")];
-   d.onchange=()=>d.querySelector("g").innerHTML=picks.map((s,j)=>s.value?`<path transform="translate(130 101) rotate(-${+s.value})" stroke="${["#da8734","#db5d91","#29a981","#638cee"][j]}" stroke-width="3" fill="none" d="M0 0H80L71 6M80 0L71 -6"/>`:"").join("");
-   d.querySelector("[data-lab=force]").onclick=()=>{
-     const j=picks.findIndex((s,k)=>s.value!==String([30,270,90,180][k]));
-     const n=[...d.querySelectorAll("input")].findIndex((s,k)=>!s.value||Math.abs(+s.value-[10*Math.sqrt(3),10,20][k])>.05);
-     d.querySelector("p[role]").textContent=j>=0?["Measure from +x.","Gravity points down.","Normal is perpendicular to the ground.","Friction opposes sliding."][j]:n>=0?["Use F cos θ.","Use F sin θ.","Only the upward component contributes. Multiply by 2 m."][n]:"Correct. The 10 N upward component produces +20 N·m.";
+ function deck(kind,id="",index){
+   const all=LabDecks[kind],rows=list(kind,id);
+   if(!rows.length)return;
+   const row=rows.find(x=>x.i===index)||rows.find(x=>!done(kind,x.i))||rows[0];
+   const at=rows.indexOf(row),i=row.i,h=topic(row.hub);
+   const subjects=courses.map(c=>{
+     const opts=courseHubs(c).filter(t=>all.some(x=>x.hub===t.id));
+     return opts.length?`<optgroup label="${esc(c)}">${opts.map(t=>`<option value="${t.id}" ${id===t.id?"selected":""}>${esc(t.title)} (${list(kind,t.id).length})</option>`).join("")}</optgroup>`:"";
+   }).join("");
+   const d=modal(names[kind]+" lab",`<div class="deck-grid"><label>Topic hub<select id="deck-topic"><option value="">All hubs (${all.length})</option>${subjects}</select></label>
+     <label>Exercise<select id="deck-picker">${rows.map((x,j)=>`<option value="${x.i}" ${x.i===i?"selected":""}>${done(kind,x.i)?"✓ ":""}${j+1} · ${esc((x.q).slice(0,75))}</option>`).join("")}</select></label></div>
+     <div class="lab-row"><button type="button" id="deck-prev">← Previous</button><small id="deck-count"></small><button type="button" id="deck-next">Next →</button></div>
+     <article class="deck-task"><small>${esc(h.course)} · ${esc(h.title)}</small><h3>${row.title?esc(row.title):esc(row.q)}</h3><div id="deck-body"></div></article>`);
+   const body=d.querySelector("#deck-body");
+   const open=(j,t=id)=>{d.remove();deck(kind,t,j)};
+   const next=()=>open(rows[(at+1)%rows.length].i);
+   const count=()=>{
+     d.querySelector("#deck-count").textContent=`${at+1} of ${rows.length} · ${rows.filter(x=>done(kind,x.i)).length} completed`;
+     const option=d.querySelector("#deck-picker").selectedOptions[0];
+     option.textContent=(done(kind,i)?"✓ ":"")+option.textContent.replace(/^✓ /,"");
+   };
+   count();
+   d.querySelector("#deck-topic").onchange=e=>open(undefined,e.target.value);
+   d.querySelector("#deck-picker").onchange=e=>open(+e.target.value);
+   d.querySelector("#deck-prev").onclick=()=>open(rows[(at+rows.length-1)%rows.length].i);
+   d.querySelector("#deck-next").onclick=next;
+   if(kind==="recall"){
+     body.innerHTML=`<details><summary>Reveal after answering</summary><p>${esc(row.a)}</p><button id="again">Review again</button> <button id="known">Recalled</button></details><p>${Number(db().recall[i])||0} consecutive successful recalls</p>`;
+     body.querySelector("#again").onclick=()=>{db().recall[i]=0;save();next()};
+     body.querySelector("#known").onclick=()=>{db().recall[i]=(Number(db().recall[i])||0)+1;save();next()};
+   }else if(kind==="synthesis"){
+     body.innerHTML=`<p>Choose the route before drawing. Assume selective transformations as stated and neutral workups unless specified. Ph = phenyl, Et = ethyl, Me = methyl, Ac = acetyl, Ts = tosyl, Ar = the indicated aryl group.</p>
+       ${row.options.map((o,j)=>`<button class="reagent" data-choice="${j}">${esc(o)}</button>`).join("")}<p role="status"></p><button id="draw-route" hidden>Draw and check each step →</button>`;
+     const launch=body.querySelector("#draw-route");
+     body.querySelectorAll("[data-choice]").forEach(b=>b.onclick=()=>{
+       const ok=+b.dataset.choice===row.key;
+       body.querySelector('[role="status"]').textContent=(ok?"Route selected. ":"Try again. ")+row.why;
+       launch.hidden=!ok;
+     });
+     launch.onclick=()=>{db().routes[row.id]??=Date.now();save();d.remove();start([row.id],"Synthesis lab")};
+   }else buildModel(body,row,()=>{db().models[i]=true;save();count()});
+ }
+ function buildModel(body,row,complete){
+   const palette=["#d78836","#dc598f","#21a27c","#7191fb"];
+   body.innerHTML=`<p>${esc(row.q)}</p>${row.arrows.length?`<small>Right is +x. Measure angles counterclockwise from +x in degrees. Positive torque is counterclockwise. Arrows show direction only.</small>
+     <div class="deck-grid"><svg viewBox="0 0 200 200" role="img" aria-label="Direction diagram"><path stroke="currentColor" opacity=".35" d="M5 100H195M100 5V195"/><text x="180" y="94" fill="currentColor">+x</text><text x="104" y="18" fill="currentColor">+y</text><g></g></svg>
+     <div>${row.arrows.map(([name],j)=>`<label><span style="color:${palette[j]}">◆</span> ${esc(name)}<select><option value="">Direction</option>${[0,30,45,60,90,120,135,150,180,210,225,240,270,300,315,330].map(x=>`<option value="${x}">${x}°</option>`).join("")}</select></label>`).join("")}</div></div>`:""}
+     <p>Keep full precision until the end. Answers within 0.1% are accepted. Use 0 for a zero result.</p>
+     <form id="model-form">${row.steps.map(([name])=>`<label>${esc(name)}<input type="number" step="any" required></label>`).join("")}
+     <button type="submit">Check model</button></form><div role="status"></div>`;
+   const picks=[...body.querySelectorAll("select")],inputs=[...body.querySelectorAll("input")],out=body.querySelector('[role="status"]');
+   body.oninput=()=>{
+     out.textContent="";
+     if(picks.length)body.querySelector("g").innerHTML=picks.map((s,j)=>s.value?`<path transform="translate(100 100) rotate(-${+s.value}) scale(${1-j*.16})" stroke="${palette[j]}" stroke-width="3" fill="none" d="M0 0H80L71 6M80 0L71 -6"/>`:"").join("");
+   };
+   body.querySelector("form").onsubmit=e=>{
+     e.preventDefault();
+     const j=picks.findIndex((s,k)=>s.value!==String(row.arrows[k][1]));
+     if(j>=0){out.textContent="Recheck the direction of "+row.arrows[j][0]+". Measure from +x.";picks[j].focus();return}
+     const n=inputs.findIndex((s,k)=>!s.value||!LabDecks.accept(+s.value,row.steps[k][1]));
+     const solved=row.steps.slice(0,n<0?inputs.length:n).map(([name,v,why])=>`<li>${esc(why)} <b>${esc(name)} ≈ ${Number(v.toPrecision(7))}</b></li>`).join("");
+     out.innerHTML=`<ol>${solved}</ol>`;
+     if(n>=0){out.append("Recheck "+row.steps[n][0]+". "+row.steps[n][2]);inputs[n].focus();return}
+     out.append("Correct. All steps checked.");complete();
    };
  }
- const tools=()=>panel("Practice labs",`<h3>Force diagrams</h3>${btn("forces","Build a free-body diagram")}<h3>Synthesis · choose reagents and draw</h3>${routes.map((r,i)=>btn("synth:"+i,r[0])).join("")}<h3>Rapid recall</h3>${courses.map((c,i)=>btn("recall:"+2*i,c)).join("")}`);
+
  function errors(){
    const week=db().errors.filter(x=>Date.now()-x.time<7*day);
    return week.length?panel("Mistake patterns · last 7 days",mistakes.map((t,i)=>{
@@ -404,7 +441,8 @@ window.Lab=(()=>{
    }
    if(page==="builder"){blueprint();place(shelf()+planner()+tools())}
    if(page==="assignments")place(planner());
-   if(page==="reference")place(tools());
+   if(page==="reference"||page==="library")place(tools());
+   if(page==="hub")add(".page-head",tools(scopeFor(page)),"afterend");
    if(page==="library")add("form.filters",panel("Saved searches",`<label>Preset name<input id="lab-name" maxlength="60"></label>${btn("preset","Save current filters")}${db().presets.map((r,i)=>`<div>${btn("load:"+i,r.name)} ${btn("delete:"+i,"Remove")}</div>`).join("")}`),"afterend");
    if(page==="progress")place(readiness()+errors());
    if(page==="mistakes")place(errors());
@@ -439,12 +477,7 @@ window.Lab=(()=>{
      }
      case "load":Object.assign(state.filters,db().presets[i].filters);go("library");break;
      case "delete":db().presets.splice(i,1);refresh();break;
-     case "forces":forces();break;
-     case "synth":synthesis(i);break;
-     case "recall":recall(i);break;
-     case "known":case "again":
-       if(a==="known"){db().recall[i]=(Number(db().recall[i])||0)+1;save()}
-       d.close();recall(i^1);break;
+     case "deck":deck(k,b.dataset.scope);break;
      case "atlas":atlas();break;
      case "scene":db().scene=k||"";d.close();refresh();break;
    }
