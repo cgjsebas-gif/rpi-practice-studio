@@ -15,7 +15,7 @@ window.ReactionSteps=(()=>{
   }
   function evaluate(step,row){
     const [a,m]=pair(step);
-    const arrows=MechanismStudio.grade(a,row.arrows).status;
+    const arrows=step.productOnly?"correct":MechanismStudio.grade(a,row.arrows).status;
     const structure=MoleculeStudio.grade(m,row.structure).status;
     const status=[arrows,structure].includes("invalid")?"invalid":
       arrows===structure&&arrows==="correct"?"correct":"incorrect";
@@ -24,14 +24,14 @@ window.ReactionSteps=(()=>{
   function grade(p,raw){
     const {rows}=read(p,raw);
     const marks=p.path.map((step,i)=>evaluate(step,rows[i]));
-    if(marks.some(m=>m.status==="invalid"))return {status:"invalid",message:"Finish both drawings for each step. Check the current step above."};
+    if(marks.some(m=>m.status==="invalid"))return {status:"invalid",message:"Complete all requested drawings. Check the current step above."};
     const misses=marks.flatMap((m,i)=>m.status==="incorrect"?[i+1]:[]);
     return misses.length?{status:"incorrect",message:"Recheck step "+misses.join(", ")+". Use the individual drawing checks above."}:
-      {status:"correct",message:"All steps match, including electron flow, bond orders and charges."};
+      {status:"correct",message:"All structures and requested electron movements match."};
   }
   function history(step,row,i){
     const [a]=pair(step);
-    return '<details><summary>Step '+(i+1)+' · '+step.title+'</summary>'+MechanismStudio.savedAnswer(a,row.arrows)+MoleculeStudio.savedAnswer(row.structure)+'</details>';
+    return '<details><summary>Step '+(i+1)+' · '+step.title+'</summary>'+(step.productOnly?"":MechanismStudio.savedAnswer(a,row.arrows))+MoleculeStudio.savedAnswer(row.structure)+'</details>';
   }
   function saved(p,raw){
     return read(p,raw).rows.map((r,i)=>history(p.path[i],r,i)).join("");
@@ -39,7 +39,7 @@ window.ReactionSteps=(()=>{
   function solutions(p){
     return p.path.map(step=>{
       const [a,m]=pair(step);
-      return MechanismStudio.solutions(a)+MoleculeStudio.solutions(m);
+      return (step.productOnly?"":MechanismStudio.solutions(a))+MoleculeStudio.solutions(m);
     }).join("");
   }
   function section(p,raw,exam,locked){
@@ -54,10 +54,10 @@ window.ReactionSteps=(()=>{
       <p class="eyebrow">Step ${i+1} of ${rows.length} · ${exam?"Exam":"Automatic checks"}</p>
       ${rows.slice(0,i).map((v,j)=>history(p.path[j],v,j)).join("")}
       <h2>${step.title}</h2><p>${step.instruction}</p>
-      <p class="small">Draw arrows on the supplied reactants, then draw the resulting organic structure with charges. Omit counterions and byproducts. Connectivity only. ${exam?"Moving on locks this step. Grading follows the exam.":"Each drawing is checked when saved. Both must match to continue."}</p>
+      ${step.productOnly?`<p class="small">Draw the organic structure after this stage. Show connectivity and formal charges. Omit counterions and byproducts. ${exam?"Moving on locks this step. Grading follows the exam.":"Save your drawing to check this step."}</p>`:`<p class="small">Draw arrows on the supplied reactants, then draw the resulting organic structure with charges. Omit counterions and byproducts. Connectivity only. ${exam?"Moving on locks this step. Grading follows the exam.":"Each drawing is checked when saved. Both must match to continue."}</p>
       ${MechanismStudio.drawing(step.graph,arrows)}
       <button type="button" onclick="reactionAction('arrows')">${r.arrows?"Edit":"Draw"} curved arrows</button>
-      <p role="status">Electron flow · ${badge("arrows","Check the source, destination and number of electron pairs.")}</p>
+      <p role="status">Electron flow · ${badge("arrows","Check the source, destination and number of electron pairs.")}</p>`}
       ${MoleculeStudio.savedAnswer(r.structure)}
       <button type="button" onclick="reactionAction('structure')">${r.structure?"Edit":"Draw"} ${last?"final product":"intermediate"}</button>
       <p role="status">Structure · ${badge("structure","Check connectivity, bond order and formal charge.")}</p>
@@ -85,7 +85,7 @@ window.ReactionSteps=(()=>{
       r[action]=value;
       commit();
     };
-    if(action==="arrows")MechanismStudio.open(a,{answer:r.arrows},done);
+    if(action==="arrows"&&!step.productOnly)MechanismStudio.open(a,{answer:r.arrows},done);
     if(action==="structure")MoleculeStudio.open(m,{answer:r.structure},0,done);
   }
   return {section,edit,read,evaluate,grade,solutions,saved};

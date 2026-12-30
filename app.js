@@ -1249,7 +1249,7 @@ function bootStudio() {
     render();
   }
   function browseEngineeringSet(code,index){
-    const match=bank.find(p=>p.courseCode===code && p.sourceTag?.endsWith(index===10?"Practice round 5":index===9?"Practice round 4":index===8?"Practice round 3":index===7?"Practice round 2":index===6?"University set":index===5?"Advanced calculus":index===4?"Advanced reactions":index===3?"Product and mechanism pairs":"Engineering set "+index));
+    const match=bank.find(p=>p.courseCode===code && p.sourceTag?.endsWith(index===11?"Practice round 6":index===10?"Practice round 5":index===9?"Practice round 4":index===8?"Practice round 3":index===7?"Practice round 2":index===6?"University set":index===5?"Advanced calculus":index===4?"Advanced reactions":index===3?"Product and mechanism pairs":"Engineering set "+index));
     if(!match)return;
     changeCourse(match.subject,true);
     state.filters.source=match.sourceTag;
@@ -1260,6 +1260,11 @@ function bootStudio() {
     <div class="actions">${courses.map(c=>`<button type="button" onclick="changeCourse('${esc(c)}',true);go('library')">${esc(c)} · ${bank.filter(p=>p.subject===c).length}</button>`).join("")}</div>
     <section class="panel"><h3>University practice sets</h3>
     <p>Original problems modeled on open courses and question banks. These are separate from past exams.</p>
+    <div class="actions">${Object.entries(window.RoundFive?.courses||{}).map(([name,[code]])=>{
+      const n=bank.filter(p=>p.courseCode===code&&p.sourceTag?.endsWith("Practice round 6")).length;
+      if(!n)return "";
+      return `<button type="button" onclick="browseEngineeringSet('${esc(code)}',11)">${esc(name)} · Practice round 6 · ${n}</button>`;
+    }).join("")}</div>
     <div class="actions">${Object.entries(window.RoundFive?.courses||{}).map(([name,[code]])=>{
       const n=bank.filter(p=>p.courseCode===code&&p.sourceTag?.endsWith("Practice round 5")).length;
       return `<button type="button" onclick="browseEngineeringSet('${esc(code)}',10)">${esc(name)} · Practice round 5 · ${n}</button>`;

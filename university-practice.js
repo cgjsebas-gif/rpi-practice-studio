@@ -32,11 +32,11 @@
       const n=counts[key]=(counts[key]||0)+1;
       const calc=hub.course==="Calculus II",courseCode=calc?"MATH 1020":"CHEM 2260";
       const id=hub.id+"-"+series+"-"+String(n).padStart(2,"0");
-      const sourceTag=courseCode+" · Original practice · "+(series==="round4"?"Practice round 4":series==="round3"?"Practice round 3":series==="campus"?"University set":"Practice round 2");
+      const sourceTag=courseCode+" · Original practice · "+(series==="round6"?"Practice round 6":series==="round4"?"Practice round 4":series==="round3"?"Practice round 3":series==="campus"?"University set":"Practice round 2");
       const round3=calc
         ? ["vectors","partials"].includes(key)?"spatial":["power","alternating","comparison","taylor"].includes(key)?"series":"techniques"
         : ["spectra","carbonyl","acyl","amines","conjugate","enolate"].includes(key)?"structure":"synthesis";
-      const ref=series==="round4"?round4Refs[key]:series==="round3"?round3:calc?(["vectors","partials"].includes(key)?"multi":"calc"):
+      const ref=["round4","round6"].includes(series)?round4Refs[key]:series==="round3"?round3:calc?(["vectors","partials"].includes(key)?"multi":"calc"):
         key==="carbonyl"?"addition":["conjugate","enolate"].includes(key)?"condensation":"org";
       const steps=reason.split("|"),solution=steps.map((s,i)=>i+1+". "+s).join("\n")+"\nTrap check — "+trap;
       const challenge=task.path||task.products?.length>1||n>=(series==="campus"?8:14);
