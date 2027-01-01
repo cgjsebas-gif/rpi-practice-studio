@@ -24,7 +24,7 @@ window.Lab=(()=>{
  const scripts=new Map();
  function load(file){
    if(!scripts.has(file))scripts.set(file,new Promise((ok,fail)=>{
-     const s=document.createElement("script");s.src=file+".js?v=studio60";
+     const s=document.createElement("script");s.src=file+".js?v=studio61";
      s.onload=ok;s.onerror=()=>{scripts.delete(file);fail(Error(file))};document.head.append(s);
    }));
    return scripts.get(file);
@@ -69,7 +69,7 @@ window.Lab=(()=>{
    const plans=list(r.plans).filter(v=>courses.includes(v?.course)&&/^\d{4}-\d\d-\d\d$/.test(v.date)&&Number.isInteger(v.minutes)&&v.minutes>0&&v.minutes<=480);
    const presets=list(r.presets).filter(v=>typeof v?.name==="string"&&v.filters).map(v=>({name:v.name,filters:StudyEngine.sanitize({attempts:[],saved:[],crucial:[],filters:v.filters},[...valid],[...topics]).filters}));
    const last=r.last;
-   return {skipped:list(r.skipped).filter(id=>valid.has(id)),last:last&&Object.hasOwn(names,last.kind)&&Number.isInteger(last.i)&&indexKey(String(last.i))&&LabDecks[last.kind]?.[last.i]?{kind:last.kind,i:last.i,scope:topics.has(last.scope)||courses.includes(last.scope)?last.scope:""}:null,
+   return {flight:window.Flight?.clean(r.flight),skipped:list(r.skipped).filter(id=>valid.has(id)),last:last&&Object.hasOwn(names,last.kind)&&Number.isInteger(last.i)&&indexKey(String(last.i))&&LabDecks[last.kind]?.[last.i]?{kind:last.kind,i:last.i,scope:topics.has(last.scope)||courses.includes(last.scope)?last.scope:""}:null,
      reviews:pick(r.reviews,(k,x)=>indexKey(k)&&stamp(x?.due)&&Number.isFinite(x.days)&&x.days>=0&&x.days<=90),
      plans,presets,sessions,errors:list(r.errors).filter(x=>valid.has(x?.id)&&mistakes.includes(x.tag)&&Number.isFinite(x.time)),models:pick(r.models,(k,x)=>indexKey(k)&&x===true),
      routes:pick(r.routes,(k,x)=>stamp(x)&&window.LabDecks?.synthesis.some(s=>s.id===k)),
@@ -154,7 +154,7 @@ window.Lab=(()=>{
        const key=family(q),g=groups.get(key)||{sum:0,n:0,retained:0};
        const kept=independent(a)&&Date.parse(a.at)-wins.get(q.id)>=day;
        const weight=q.difficulty==="Challenge"?1.3:q.difficulty==="Foundational"?.8:1;
-       g.n+=weight;g.sum+=weight*(independent(a)?(kept?1:.8)*(due.has(q.id)?.75:1):0);
+       g.n+=weight;g.sum+=weight*(independent(a)?(kept?1:.8)*(due.has(q.id)?.75:1):a.correct&&!a.failedAttempt&&!a.selfAssessed&&a.hintDepth>0&&a.hintDepth<=2?.2:0);
        if(independent(a)&&a.transfer&&!kept)g.sum+=weight*.1;
        if(kept)g.retained++;groups.set(key,g);
      }
@@ -256,7 +256,7 @@ window.Lab=(()=>{
    const ratio=n=>attempts.length?Math.round(100*n/attempts.length)+"%":"—";
    const recent=state.session,pace=recent?.completed&&ids.get(recent.ids[0])?.subject===course&&recent.finished>recent.started?activeMs(recent)/60000/recent.ids.length:0;
    return `<p><strong>${mean}% readiness estimate</strong> · ${rows.reduce((n,r)=>n+r.due,0)} due ${pace?"· Last session "+pace.toFixed(1)+" min/question":""}</p>
-    <p>Independent accuracy ${ratio(attempts.filter(independent).length)} · Hint use ${ratio(attempts.filter(a=>a.assisted).length)}</p><p class="small">Each topic needs up to five different problem families. Independent wins earn 80% credit, rising to full credit on a later day. Due answers lose a quarter of credit. Harder variants weigh more within a family. This is a study estimate, not a grade prediction.</p>
+    <p>Independent accuracy ${ratio(attempts.filter(independent).length)} · Hint use ${ratio(attempts.filter(a=>a.assisted).length)}</p><p class="small">Each topic needs up to five different problem families. Independent wins earn 80% credit, rising to full credit on a later day. Due answers lose a quarter of credit. A correct response after only early hints can earn 20% practice credit. Harder variants weigh more within a family. This is a study estimate, not a grade prediction.</p>
     <label>Simulate exam scope<select id="forecast-scope"><option value="">Whole course</option>${rows.map(r=>`<option value="${r.h.id}">${esc(r.h.title)}</option>`).join("")}</select></label>
     <div id="forecast">${forecast(attempts,rows)}</div>${constellation(rows)}
     ${rows.map(({h,score,evidence,goal,due})=>`<div class="lab-row"><span>${esc(h.title)}<small>${evidence} families · ${due} due ${evidence<goal?"· Limited evidence":""}</small></span><progress value="${score}" max="100"></progress> ${score}% ${btn("drill:"+h.id,"Drill")}</div>`).join("")}`;
@@ -358,7 +358,7 @@ window.Lab=(()=>{
    $("#lab-verdict").innerHTML=lines.map((line,i)=>{
      const [,op,s]=line.match(/^\s*(?:(int|d\/dx):)?(.*)$/);
      const result=i?CalculusCheck.transition(prev,s,op):"Starting expression";
-     prev=s;return `<p>${i+1}. ${CalculusCheck.preview(s,{}).html} ${esc(result)}</p>`
+     prev=s;return `<p class="${i&&!result.startsWith("Consistent")?"check-line":""}">${i+1}. ${CalculusCheck.preview(s,{}).html} ${esc(result)}</p>`
    }).join("")+"<small>Numerical checks on common real inputs cannot prove identities, domain restrictions, bounds or convergence.</small>";
  }
 
@@ -718,6 +718,6 @@ window.Lab=(()=>{
    e.preventDefault();const {course,date,minutes}=Object.fromEntries(new FormData(e.target));
    db().plans.push({course,date,minutes:+minutes});refresh();$("#lab-plan").closest("details").open=true;
  });
- return {track,preview,signal,indexSignals,prepare,clean,initialize,complete,cancelPlan:()=>{plan=null},mix,variant,mount,waitForChemistry,scans,settlement,discover,reminder};
+ return {ranked,independent,family,modal,load,track,preview,signal,indexSignals,prepare,clean,initialize,complete,cancelPlan:()=>{plan=null},mix,variant,mount,waitForChemistry,scans,settlement,discover,reminder};
 })();
 

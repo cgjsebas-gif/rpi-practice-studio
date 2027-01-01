@@ -33,6 +33,7 @@ window.SectorFlight = (() => {
     const label = document.createElement("span");
     label.textContent = caption;
     panel.append(sky,label);
+    if(window.Flight?.ship)panel.insertAdjacentHTML("beforeend",Flight.ship());
     host.append(panel);
 
     const palette = sign>0 ? ["#62eeff","#859aff","#fa85cb","#e9ffff"] :

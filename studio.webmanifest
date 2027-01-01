@@ -1,0 +1,1 @@
+{"name":"RPI Practice Studio","short_name":"Practice Studio","display":"standalone","start_url":"./index.html#/home","scope":"./","background_color":"#09142a","theme_color":"#09142a","icons":[{"src":"planet-icon.svg","sizes":"any","type":"image/svg+xml"},{"src":"core-binary.png","sizes":"1024x1024","type":"image/png"}]}

@@ -239,6 +239,7 @@ function bootStudio() {
     };
     state.route = { page: "practice" };
     window.Lab?.initialize(state.session);
+    window.Flight?.initialize(state.session);
     choose(ids[0]);
   }
   function openProblem(id) {
@@ -265,6 +266,7 @@ function bootStudio() {
     if (!s) return;
     if (!s.responses[s.index])
       s.responses[s.index] = { status: "skipped", hints: [] };
+    window.Flight?.adapt(s);
     if (s.index + 1 < s.ids.length) {
       s.index++;
       choose(s.ids[s.index]);
@@ -442,6 +444,7 @@ function bootStudio() {
       activeMs:state.session?.times?.[p.id]?.ms,
       id: p.id,
       attemptId: `session:${state.session?.started || "single"}:${p.id}`,
+      hintDepth:Math.max(0,...(state.session?.responses[state.session.index]?.hints||[]).map(k=>["clarify","hint","formulaCue","setup","calculate","solution"].indexOf(k)+1)),
       assisted:!!state.session?.responses[state.session.index]?.hints?.length,
       confidence:
         state.session?.responses[state.session.index]?.confidence || "",
@@ -668,6 +671,7 @@ function bootStudio() {
     tick();
     if (r.page === "orbitarium") Orbitarium.mount();
     if (r.page === "assignments") Orbitarium.assignmentMount();
+    window.Flight?.mount(active,current(),{safeVisual,stem,feedback});
     if (window.StudioMotion) window.StudioRouter?.mounted?.(routeForState(), feedback);
   }
   function home() {
@@ -909,6 +913,7 @@ function bootStudio() {
     }</div>${window.CalculusCheck?.help(p)||""}${p.kind === "number" ? `<p class="small muted">Tolerance: ${100 * (p.relTol ?? 0.005)}% relative or ${p.absTol ?? 1e-8} ${esc(units || "dimensionless")}, whichever is larger. Compatible units are converted.</p>` : ""}</fieldset><div class="actions"><button class="primary" type="submit" ${isExam() && s.responses[s.index]?.status === "submitted" ? "disabled" : ""}>${checkpoint&&!checkpoint.last?(isExam()?"Lock step":"Check step"):isExam() ? "Lock response" : p.kind === "rubric" ? "Submit for self-check" : "Check my answer"} <kbd>Enter</kbd> →</button><button type="button" onclick="previous()" ${!s || s.index === 0 ? "disabled" : ""}>Previous</button><button type="button" onclick="advance()">${s && s.index === s.ids.length - 1 ? "Finish session" : "Next question"}</button></div></form>${confidenceControls()}${feedback ? `<div class="feedback ${feedback.status}" role="status"><strong>${{ correct: "✓ Correct", incorrect: "↺ Review this", invalid: "Check your entry", self: "Self-assessment", submitted: "Response saved" }[feedback.status]}</strong><p>${esc(feedback.message)}</p>${!isExam() && p.kind!=="pathway" && !window.CalculusCheck?.enabled(p) && feedback.status !== "invalid" && lastAttempt !== null ? `<details ${p.kind === "rubric" ? "open" : ""}><summary>Self-assessment rubric</summary><ul>${p.rubric.map((t) => `<li>${esc(t)}</li>`).join("")}</ul><p class="small">Use this for open-ended work or a genuinely equivalent response. Self-assessed results are labeled in progress.</p><div class="actions"><button onclick="assess(true)">Meets the criteria</button><button onclick="assess(false)">Needs more practice</button></div></details>` : ""}</div>` : ""}<div class="question-bottom"><button onclick="toggle('crucial','${p.id}')" aria-pressed="${state.crucial.includes(p.id)}">${state.crucial.includes(p.id) ? "⚑ Crucial for review" : "⚑ Mark crucial"} <kbd>R</kbd></button><button class="text-link" ${isExam() ? "disabled" : ""} onclick="go('hub','${p.hub}')">Open learning hub →</button></div></article><aside><section class="panel help"><h2>${isExam() ? "Exam in progress" : "Help, on your terms."}</h2><p>${calculusExam() ? "Show each step. No formula sheet or hints. Responses lock until the exam ends." : isExam() ? "Worked-answer help and correctness feedback are locked until you finish. The scoped quick reference and scratchpad remain available." : "Each level stays separate. Nothing opens automatically."}</p>${[
       ["clarify", "Clarification", "What is being asked?"],
       ["hint", "Conceptual hint", "Find a direction"],
+      ["formulaCue", "Relevant formula", "Recall the relationship"],
       ["setup", "Equation & setup", "Start the reasoning"],
       ["calculate", "Calculation guidance", "Work through the process"],
       [
@@ -923,7 +928,7 @@ function bootStudio() {
       )
       .join(
         "",
-      )}${!attempted && !isExam() ? '<p class="small muted">Submit your own attempt to unlock the full solution.</p>' : ""}${help ? `<div class="help-content ${help === "solution" ? "solution" : ""}" role="status"><h3>${help === "solution" ? (p.paper ? "Answer key" : "Worked solution") : "Guidance"}</h3><p class="preline">${p.calcForm && help==="solution" ? CalculusFinals.solution(p) : stem(p[help])}</p>${help === "solution" ? (p.kind==="pathway"?ReactionSteps.solutions(p):window.MoleculeStudio?.solutions(p) || "") + (window.MechanismStudio?.solutions(p) || "") + (p.paper ? OrganicFinals.visual(p,true) : "") : ""}${help === "solution" ? `<p class="small">${esc(checkNote(p))}</p>` : ""}</div>` : ""}</section><section class="panel"><h3>Useful reminders</h3><p>${isExam() ? "Submit your own reasoning. You can revisit locked responses, but cannot edit them." : p.courseCode?"Keep a record of your reasoning and check all conditions.":stem(h.mistakes[0])}</p><button class="list-link" ${isExam() ? "disabled" : ""} onclick="go('reference')">Equations & unit converter →</button><p class="small muted">Responses, drafts and session position save locally. Leaving this page does not reveal or discard an answer.</p></section></aside></div>`;
+      )}${!attempted && !isExam() ? '<p class="small muted">Submit your own attempt to unlock the full solution.</p>' : ""}${help ? `<div class="help-content ${help === "solution" ? "solution" : ""}" role="status"><h3>${help === "solution" ? (p.paper ? "Answer key" : "Worked solution") : "Guidance"}</h3><p class="preline">${p.calcForm && help==="solution" ? CalculusFinals.solution(p) : stem(help==="formulaCue"?h.equation:p[help])}</p>${help === "solution" ? (p.kind==="pathway"?ReactionSteps.solutions(p):window.MoleculeStudio?.solutions(p) || "") + (window.MechanismStudio?.solutions(p) || "") + (p.paper ? OrganicFinals.visual(p,true) : "") : ""}${help === "solution" ? `<p class="small">${esc(checkNote(p))}</p>` : ""}</div>` : ""}</section><section class="panel"><h3>Useful reminders</h3><p>${isExam() ? "Submit your own reasoning. You can revisit locked responses, but cannot edit them." : p.courseCode?"Keep a record of your reasoning and check all conditions.":stem(h.mistakes[0])}</p><button class="list-link" ${isExam() ? "disabled" : ""} onclick="go('reference')">Equations & unit converter →</button><p class="small muted">Responses, drafts and session position save locally. Leaving this page does not reveal or discard an answer.</p></section></aside></div>`;
   }
   function checkWork() {
     let n = Object.values(workChecks).filter(Boolean).length;
